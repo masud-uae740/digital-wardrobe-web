@@ -242,7 +242,7 @@ main{grid-row:3;position:relative;min-height:0}
 .got .pv{background:var(--paper);border-radius:7px;box-shadow:0 0 0 1px var(--groove);height:min(58vw,260px);display:flex;align-items:center;justify-content:center;padding:12px}.got .pv canvas{max-width:100%;max-height:100%;filter:drop-shadow(0 6px 9px rgba(30,50,40,.28)) drop-shadow(0 1px 1px rgba(0,0,0,.3));animation:up .42s cubic-bezier(.22,.8,.25,1)}
 @keyframes up{from{opacity:0;transform:translateY(-10px)}}
 .got.off .pv{opacity:.35}
-.got input[type=text]{width:100%;height:44px;border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--groove),inset 0 2px 3px rgba(0,0,0,.12);padding:0 10px;font:inherit;font-size:16px;font-weight:500;color:inherit}
+.got input[type=text],#iName{width:100%;height:44px;border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--groove),inset 0 2px 3px rgba(0,0,0,.12);padding:0 10px;font:inherit;font-size:16px;font-weight:500;color:inherit}
 .got .r{display:flex;align-items:center;gap:10px;min-height:44px}
 .cal{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 14px}.cal button{flex:none;display:flex;align-items:center;gap:8px}
 .work{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--desk);overflow:hidden}.work canvas{display:block;touch-action:none;background:var(--paper)}
@@ -251,6 +251,10 @@ main{grid-row:3;position:relative;min-height:0}
 /* 衣柜：一格一格 */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:16px 0}.it{font-size:14px;line-height:1.4;padding:0 8px;border-left:1px solid var(--rule)}
 .it .th{width:100%;height:150px;display:block;margin-bottom:6px;padding:4px 2px 8px;border:0;border-radius:5px}
+.chg{display:block;min-height:44px;padding:0 6px 0 0;color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.seg.what{display:flex;margin:0 0 18px}.seg.what button{flex:1;padding:0 2px;min-height:40px}.two2{margin:8px 0 2px}.two2 button{min-width:60px}
+#iPic{height:min(42vh,380px);margin-bottom:18px}#iPic img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(3px 7px 8px rgba(30,50,40,.26))}
+#iKind{display:flex;align-items:center;gap:14px;margin-bottom:16px}#iKind .two2{margin:0}#iKind button{min-width:84px;min-height:42px}.nm{display:grid;gap:6px;font-size:14px;color:var(--ink2)}#iDel{color:#b8210f}#iDel.sure{background:#b8210f;color:#fff}
 .it .th.hang[aria-pressed]{box-shadow:none}
 .it .th.hang img{filter:drop-shadow(3px 7px 8px rgba(30,50,40,.26)) drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 .it .del{display:block;min-height:44px;font-weight:500;color:#b8210f;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
@@ -429,8 +433,13 @@ main{grid-row:3;position:relative;min-height:0}
 </div></section>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fPick" accept="image/*" hidden>
 <section class="full" id="closet" role="dialog" aria-modal="true" hidden aria-label="衣柜"><div class="in">
-  <div class="hd"><button class="link" data-close>返回</button><h2>衣柜</h2><button class="link" id="cEdit">整理</button></div>
+  <div class="hd"><button class="link" data-close>返回</button><h2>衣柜</h2><span></span></div>
   <div class="sc" id="cBody"></div><div class="ft"><button class="btn ink" id="cAdd">录家里的衣服</button></div>
+</div></section>
+<section class="full" id="item" role="dialog" aria-modal="true" hidden aria-label="改这件衣服"><div class="in">
+  <div class="hd"><button class="link" id="iBack">返回</button><h2>改这件</h2><span></span></div>
+  <div class="sc"><div id="iPic"></div><div id="iKind"></div><label class="nm">名字<input type="text" id="iName" maxlength="16"></label></div>
+  <div class="ft"><button class="btn" id="iDel">删掉</button><button class="btn ink" id="iOk">存好</button></div>
 </div></section>
 <section class="full" id="fine" role="dialog" aria-modal="true" hidden aria-label="精修"><div class="in">
   <div class="hd"><button class="link" id="pBack">返回</button><h2>精修</h2><span></span></div>

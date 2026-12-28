@@ -97,14 +97,21 @@ const Seg = (() => {
     tell = opt.tell || (() => {});
     /* 按照片原来的长宽比去认，不压成正方形：压扁以后衣摆会认糊 */
     const fit = Math.sqrt(344064 / (src.width * src.height)), to32 = v => Math.max(256, Math.round(v * fit / 32) * 32), S = to32(src.width), T = to32(src.height), d = pixels(src, S, T), D = d.data.slice(), [A, B, C, E, ...man] = await ask(opt.quick ? 'lite' : 'cloth', S, T, d.data);
-    let [hair, limb, face] = man, rough = null, roughB = null; if (!hair) [rough, roughB, , , hair, limb, face] = await ask('lite', S, T, D.slice());
+    let [hair, limb, face] = man, rough = null, roughB = null, feet = E; if (!hair) [rough, roughB, , feet, hair, limb, face] = await ask('lite', S, T, D.slice());
     const N = S * T, lab = new Uint8Array(N); let n = [0, 0, 0, 0], cy = [0, 0, 0, 0];
     for (let i = 0; i < N; i++) { const bg = 255 - A[i] - B[i] - C[i], m = Math.max(bg, A[i], B[i], C[i]); lab[i] = m === bg ? 0 : m === A[i] ? 1 : m === B[i] ? 2 : 3; n[lab[i]]++; cy[lab[i]] += i / S | 0; }
     cy = cy.map((v, i) => v / Math.max(1, n[i]));
+    /* 单独一件平铺、挂着的衣服：工具只见过穿在人身上的，常把一条裤子拆成“上衣”和“裤子”两半。先合成一件，再看是哪一类 */
+    const solo = opt.split ? null : alone(lab, D, A, B, C, feet, hair, limb, face, S, T, opt); let kind1 = opt.want || '';
+    if (solo) { kind1 = kind1 || (solo.p > .5 ? 'bottom' : 'top'); const c = kind1 === 'top' ? 1 : 2, P = c === 1 ? A : B, Q = c === 1 ? B : A;
+      if (!opt.quick) { /* 大工具偶尔把旁边的杂物当成另一类：只有一小块、颜色又差很多的，不并进来 */ const all = N - n[0], mid = j => { const v = [[], [], []]; for (let i = 0; i < N; i++) if (lab[i] === j) for (let k = 0; k < 3; k++) v[k].push(D[i * 4 + k]); return lab3(...v.map(a => a.sort((x, y) => x - y)[a.length >> 1] || 0)); }, m = [1, 2, 3].sort((x, y) => n[y] - n[x])[0], a = mid(m);
+        for (const j of [1, 2, 3]) if (j !== m && n[j] && n[j] < all * .06) { const b = mid(j); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 25) { for (let i = 0; i < N; i++) if (lab[i] === j) { lab[i] = A[i] = B[i] = C[i] = 0; n[0]++; } } } }
+      for (let i = 0; i < N; i++) { P[i] = Math.min(255, P[i] + Q[i] + C[i]); Q[i] = C[i] = 0; if (lab[i]) lab[i] = c; } n = [n[0], 0, 0, 0]; n[c] = N - n[0]; cy = [0, 0, 0, 0]; }
     /* “整身”这一类：长外套、连衣裙归上装；下面的短裤归下装 */
     let to = 1; if (n[3] > N * .004) { if (n[1] > n[3] * .35 && cy[3] > cy[1] + T * .08) to = 2; else if (n[1] < N * .01 && n[2] < N * .01) to = 1; }
     const big = Math.max(src.width, src.height), k = Math.min(1, 1300 / big), W = Math.round(src.width * k), H = Math.round(src.height * k), out = {}; let over = null, share = 0;
     for (const [kind, c, P] of [['top', 1, A], ['bottom', 2, B]]) {
+      if (kind1 && kind !== kind1) continue;
       const m = lab.map(v => v === c || (v === 3 && to === c) ? 1 : 0), t = tidy(m, S, T, .12, i => { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2]; return limb[i] > 50 && r > 50 && r > g * 1.12 && g > b * 1.02 && r - b > 18 && r - b < 130; }, P); if (t.area < N * .012) continue;
       const extra = accent(D, t.m, P, S, T, t.area, i => lab[i] && !m[i], opt.quick ? 11 : 4);
       if (opt.quick && extra.some(Boolean)) { /* 快速版认得粗，袖口和袖子之间常断开一条，接上 */ const all = Float32Array.from(t.m, (v, i) => v || extra[i] ? 1 : 0), fat = box(all, S, T, 9), by = grow(extra, S, T, 12), pal = grow(t.m, S, T, 12); for (let i = 0; i < N; i++) if (!all[i] && by[i] && pal[i] && fat[i] > .42 && P[i] + B[i] > 90) extra[i] = 1; }
@@ -128,8 +135,28 @@ const Seg = (() => {
     }
     /* 不参与遍历的附加信息：被头发和手挡住多少；画面里有没有脸和头发 */
     let head = 0; if (face) for (let i = 0; i < N; i++) if (face[i] > 127 || hair[i] > 127) head++;
-    return Object.defineProperty(out, 'info', { value: { over: share, head: head / N } });
+    return Object.defineProperty(out, 'info', { value: { over: share, head: head / N, one: !!solo, both: !!solo && solo.both, sure: !solo || !!opt.want || Math.abs(solo.p - .5) > .3 } });
   }
+  /* 画面里是不是只有一件衣服。穿着的一身：上下两块颜色不同，上面那块在下面那块的上方；或者看得到头、手、脚。都不是，就是一件。
+     p 是像裤子的把握：看轮廓（中间有没有缝、长宽、腰和肩哪里宽）和工具自己投的票，用 186 件平铺的衣服定的 */
+  function alone(lab, D, A, B, C, E, hair, limb, face, S, T, opt) {
+    const N = S * T, u = new Uint8Array(N); let all = 0, t = 0, b = 0, man = 0; for (let i = 0; i < N; i++) { if (lab[i]) { all++; if (lab[i] === 2) b++; else t++; } man += (limb[i] > 153 ? 1 : 0) + (hair[i] > 153 || face[i] > 153 ? 1 : 0) + (E[i] > 153 ? 2 : 0); }
+    if (all < N * .012) return null; man /= all; const both = Math.min(t, b) > all * .02; let two = false, over = 1;
+    if (both) {
+      const mid = c => { const v = [[], [], []]; for (let i = 0; i < N; i += 3) if (lab[i] && (lab[i] === 2) === c) for (let k = 0; k < 3; k++) v[k].push(D[i * 4 + k]); return lab3(...v.map(a => a.sort((x, y) => x - y)[a.length >> 1] || 0)); }, x = mid(false), y = mid(true), far = Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+      const at = (c, q) => { const n = (c ? b : t) * q; let s = 0; for (let y = 0; y < T; y++) { for (let x = 0; x < S; x++) { const v = lab[y * S + x]; if (v && (v === 2) === c) s++; } if (s >= n) return y; } return T; }, y0 = Math.min(at(false, 0.002), at(true, 0.002)), y1 = Math.max(at(false, 1), at(true, 1));
+      over = (at(false, .9) - at(true, .1)) / Math.max(1, y1 - y0); two = Math.min(t, b) > all * .06 && far > 9 && over < .2;
+    }
+    if (!opt.solo && (opt.want ? (two && man > .015) || (both && over < .12 && man > .03) : two || man > (both && over >= .12 ? .09 : .03))) return null;
+    /* 轮廓 */
+    for (let i = 0; i < N; i++) u[i] = lab[i] ? 1 : 0; const m = tidy(u, S, T, .3).m; let x0 = S, x1 = 0, y0 = T, y1 = 0, area = 0, vote = 0, sum = 0; for (let i = 0; i < N; i++) if (m[i]) { const x = i % S, y = i / S | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); area++; vote += B[i]; sum += A[i] + B[i] + C[i]; }
+    const w = x1 - x0, h = y1 - y0, row = f => Math.min(y1 - 1, y0 + h * f | 0) * S, span = f => { const o = row(f); let a = -1, z = -1; for (let x = x0; x < x1; x++) if (m[o + x]) { if (a < 0) a = x; z = x + 1; } return [a, z]; }, wide = f => { const [a, z] = span(f); return a < 0 ? 0 : (z - a) / w; };
+    const slit = f => { const o = row(f), [a, z] = span(f), W = z - a; let best = 0, run = 0; if (a < 0) return 0; for (let x = a; x < z; x++) if (!m[o + x]) run++; else { if (run && x - run / 2 > a + W * .25 && x - run / 2 < a + W * .75) best = Math.max(best, run); run = 0; } return best / W; }, g = Array.from({ length: 16 }, (_, i) => slit(.3 + .67 * i / 15));
+    const F = [g.filter(v => v > .02).length / 16, g.reduce((a, v) => a + v, 0) / 16, Math.min(3, h / w), wide(.03), wide(.12), wide(.25), wide(.5), wide(.92), area / (w * h), vote / Math.max(1, sum)];
+    const z = LEG.reduce((a, [k, mu, sd], i) => a + k * (F[i] - mu) / sd, BIAS); return { p: 1 / (1 + Math.exp(-z)), both };
+  }
+  const LEG = [[1.25,0.313,0.359], [0.344,0.066,0.091], [-0.212,1.429,0.485], [0.224,0.44,0.237], [-0.367,0.736,0.149], [0.194,0.843,0.127], [1.177,0.751,0.163], [-0.069,0.741,0.188], [0.784,0.69,0.092], [2.129,0.375,0.368]], BIAS = 0.137; /* 每项：权重、平均、散布 */
+  const lab3 = (...c) => { const [r, g, b] = c.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }), f = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116, x = f((.4124 * r + .3576 * g + .1805 * b) / .95047), y = f(.2126 * r + .7152 * g + .0722 * b), z = f((.0193 * r + .1192 * g + .9505 * b) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
   function hull(p) { p.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = l => { const o = []; for (const q of l) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (q[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (q[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(q); } o.pop(); return o; }; return half(p).concat(half(p.slice().reverse())); }
   /* 小工具常把两条裤腿中间露出的背景也算成裤子：中间竖着一长条，颜色和裤子差很多，把握又低一点，就挖掉 */
   function gap(m, D, P, W, H) {
