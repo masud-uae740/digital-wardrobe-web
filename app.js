@@ -136,7 +136,7 @@ let editing = false;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.full').hidden = true; render(); });
 $('bCloset').onclick = () => { endFit(); editing = false; closet(); $('closet').hidden = false; }; $('cEdit').onclick = () => { editing = !editing; closet(); }; $('cAdd').onclick = () => { $('closet').hidden = true; openAdd('home'); }; $('bNew').onclick = () => { endFit(); openAdd('new'); };
 /* 备份：导出成一个文件；导入只在不是 Claude 里时有（那时数据存在这台设备上） */
-const backupBar = () => '<h3>备份</h3><p class="dim">' + (Store.local ? '衣服和照片只存在这台设备的浏览器里，没有上传。手机和电脑各存各的；换设备、清浏览器数据之前，先导出一份，在另一边导入。' : '衣柜存在你的 Claude 账号里。导出一份备份，可以拿到别处的网页里导入。') + '</p><div class="row bk"><button class="btn" data-bk="out">导出备份</button>' + (Store.local ? '<button class="btn" data-bk="in">导入备份</button>' : '') + '</div>';
+const backupBar = () => !Store.local ? '' : '<h3>备份</h3><p class="dim">' + '衣服和照片只存在这台设备的浏览器里，没有上传。手机和电脑各存各的；换设备、清浏览器数据之前，先导出一份，在另一边导入。' + '</p><div class="row bk"><button class="btn" data-bk="out">导出备份</button>' + '<button class="btn" data-bk="in">导入备份</button>' + '</div>';
 async function backup(how) {
   if (how === 'in') return $('bkFile').click();
   if (!Store.db) return toast('衣柜还没连上，等一下再试');
