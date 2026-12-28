@@ -1,8 +1,8 @@
 /* 小票：按「这套行」，机器从按钮边上的出票口吐一张，盖上「行」字章，再收进票夹。
-   手机上票夹是「冷静卡」那个键，键后面露出票头；电脑上右边有一排能看到的票。 */
+   手机上票夹是最右边那个键，键后面露出票头；电脑上右边有一排能看到的票。 */
 'use strict';
 const Ticket = (() => {
-  const W = 168, H = 292; let live = null, count = -1;
+  const W = 168, H = 312; let live = null, count = -1;
   const color = i => i ? i.colors[0] : '#ccc', wide = () => innerWidth >= 860;
   const at = k => { for (const i of S.items) { const w = (Array.isArray(i.wore) ? i.wore : []).find(x => x.k === k); if (w) return w.at; } return 0; };
   /* 按记下的先后排，票号才对得上 */
@@ -12,7 +12,7 @@ const Ticket = (() => {
   function figure(c, o, K) { c.width = Math.round(BW * K); c.height = Math.round(BH * K); const g = pen(c), sp = dressed(o, K); g.setTransform(K, 0, 0, K, -BX * K, -BY * K); if (sp) g.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); }
   function face(k, n, el, K) {
     const o = unpack(k), t = tryItem(); el.classList.add('tk'); const d = at(k);
-    el.innerHTML = '<span class="pic"><canvas></canvas><i class="ok">行</i></span>' + band(o) + '<span class="txt"><b>第<span class="num">' + n + '</span>套</b><span>' + KINDS.filter(q => o[q] && q !== (t && t.kind)).map(q => esc(o[q].name)).join('、') + (d ? '<br><em>' + day(d).replace(/ /g, '') + '定的</em>' : '') + '</span></span>';
+    el.innerHTML = '<span class="shop">翻翻书衣柜</span><span class="pic"><canvas></canvas><i class="ok">行</i></span>' + band(o) + '<span class="txt"><b>第<span class="num">' + n + '</span>套</b><span>' + KINDS.filter(q => o[q] && q !== (t && t.kind)).map(q => esc(o[q].name)).join('、') + (d ? '<br><em>' + day(d).replace(/ /g, '') + '定的</em>' : '') + '</span></span>';
     ready([o.top, o.bottom, o.shoe, ...withMe()]).then(() => figure(el.querySelector('canvas'), o, K || .8)); return el;
   }
   /* 从哪个口出来、往哪边走、最后收到哪里 */

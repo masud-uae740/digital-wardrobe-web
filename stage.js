@@ -46,7 +46,7 @@ function cloth(g, sp, k, y0, y1, dx) {
     g.save(); if (a || b) g.transform(1, 0, (b - a) / h, 1, a - (b - a) / h * y, 0); g.drawImage(sp.c, 0, sy, sp.c.width, sh, sp.x, y, sp.w, h); g.restore();
   }
 }
-/* 整身合成一张，带影子。对半比、冷静卡、退开只看衣服时用 */
+/* 整身合成一张，带影子。对半比、小票、退开只看衣服时用 */
 function dressed(o, k) {
   const l = [o.top, o.bottom, o.shoe, ...withMe()].filter(Boolean); if (l.some(i => !source(i))) return null; const nx = o.nx == null ? '' : o.nx.toFixed(1);
   return layer('d' + [tk(o.top), tk(o.bottom), tk(o.shoe), nx, withMe().map(tk).join('+'), headOn() ? headOn().id : '', Me.opt.hide].join('|'), k, [0, -200, 520, 1120], g => { const c = Seg.canvas(g.canvas.width, g.canvas.height), q = pen(c); q.setTransform(g.getTransform()); drawOutfit(q, o, k); const h = shade({ c, x: 0, y: -200, w: c.width / k, h: c.height / k }, k); g.imageSmoothingQuality = 'low'; g.drawImage(h.c, h.x, h.y, h.w, h.h); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); });

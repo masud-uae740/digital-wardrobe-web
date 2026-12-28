@@ -40,6 +40,7 @@ nav [aria-selected=true]::before,.cal [aria-pressed=true]::before{background:#ff
 .well:has(>[hidden]){display:none}
 .go{display:block;width:var(--k);height:var(--k);margin:2px 6px 0;border-radius:50%;color:#fff;font-weight:700;font-size:clamp(18px,2.5vh,21px);background:radial-gradient(circle at 40% 26%,#f2604c,#d52b1e 48%,#b01c11);box-shadow:inset 0 2px 2px rgba(255,255,255,.45),inset 0 -5px 8px rgba(80,0,0,.35),0 7px 7px rgba(0,0,0,.4);transition:transform .1s,box-shadow .1s;-webkit-user-select:none;user-select:none}
 .go:active,.go[aria-pressed=true]{transform:translateY(4px) scale(.975);box-shadow:inset 0 2px 5px rgba(80,0,0,.5),inset 0 -2px 4px rgba(80,0,0,.3),0 1px 1px rgba(0,0,0,.5)}
+.go.back{font-size:clamp(16px,2.1vh,18px);line-height:1.2}
 .go:focus-visible{outline-color:#fff;outline-offset:-7px}
 /* 滚轮 */
 .wheel{position:relative;border-radius:9px;background:#1a231e;padding:5px;box-shadow:inset 0 2px 4px #000,0 1px 0 var(--hi);touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}
@@ -48,11 +49,10 @@ nav [aria-selected=true]::before,.cal [aria-pressed=true]::before{background:#ff
 .wheel.on i{transition:none}
 .wheel button{position:absolute;left:0;right:0;height:50%;border-radius:8px}.wheel button:first-of-type{top:0}.wheel button:last-of-type{bottom:0}
 .wheel.flat button{top:0;bottom:0;height:auto;width:50%}.wheel.flat button:first-of-type{right:auto}.wheel.flat button:last-of-type{left:auto}
-/* 小拨杆：朝上是锁住 */
-.lev{position:relative;display:grid;align-items:center;min-height:52px;padding-left:50px;text-align:left;font-size:13px;font-weight:600;line-height:1.35}
-.lev::before{content:"";position:absolute;left:6px;top:50%;width:33px;height:33px;margin-top:-16px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#1a231e 0 34%,#c6cdc8 36% 52%,#8e9992 70%);box-shadow:0 1px 2px rgba(0,0,0,.4)}
-.lev::after{content:"";position:absolute;left:15.5px;top:calc(50% - 2px);width:14px;height:29px;border-radius:5px 5px 7px 7px;background:linear-gradient(90deg,#7d8781,#fff 38%,#a3ada7 78%,#69736d);box-shadow:0 5px 4px rgba(0,0,0,.35);transition:transform .13s cubic-bezier(.3,1.6,.5,1);transform-origin:50% 2.5px}
-.lev[aria-pressed=true]::after{transform:rotate(180deg)}
+/* 锁着的滚轮：右边插着一根销子，一拨就退出去 */
+.roll .wheel::after{content:"";position:absolute;z-index:1;right:-4px;top:50%;width:17px;height:12px;margin-top:-6px;border-radius:3px;pointer-events:none;background:linear-gradient(#7d8781,#fff 34%,#b4bdb7 70%,#69736d);box-shadow:0 0 0 1px #1a231e,0 3px 4px rgba(0,0,0,.45);transform:translateX(10px);opacity:0;transition:transform .16s cubic-bezier(.3,1.5,.5,1),opacity .1s .06s}
+.roll .held::after{transform:none;opacity:1;transition:transform .16s cubic-bezier(.3,1.5,.5,1),opacity .06s}
+.roll .held i{filter:brightness(.72)}
 
 #bar{display:flex;align-items:center;gap:8px;padding:8px 10px 12px 12px;background:var(--plate);border-bottom:1px solid var(--groove);box-shadow:0 1px 0 var(--hi);z-index:2}
 #now{display:flex;align-items:center;gap:7px;min-height:44px;text-align:left;line-height:1.3;margin-right:auto;font-size:13px;color:var(--ink2)}
@@ -85,6 +85,13 @@ main{grid-row:3;position:relative;min-height:0}
 /* 左边的刻度尺 */
 #booth::before,#cut::before,#booth::after,#cut::after{content:"";position:absolute;left:0;top:12px;bottom:12px;width:11px;background:repeating-linear-gradient(#8ba095 0 1px,transparent 1px 11px)}
 #booth::after,#cut::after{width:18px;background:repeating-linear-gradient(#3c5045 0 1px,transparent 1px 55px)}
+/* 试新衣服时一大格是一件，红指针停在正在看的那件上 */
+#booth.dial::before,#booth.dial::after{top:var(--st);bottom:auto;height:var(--len);background:repeating-linear-gradient(#8ba095 0 1px,transparent 1px var(--sub))}
+#booth.dial::after{background:repeating-linear-gradient(#3c5045 0 1px,transparent 1px var(--gap))}
+#ptr{position:absolute;left:0;top:var(--st);z-index:1;width:20px;height:1px;pointer-events:none;transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+#ptr::before,#ptr::after{content:"";position:absolute;background:var(--red)}
+#ptr::before{left:0;right:0;top:-.5px;height:2px;border-radius:0 1px 1px 0}
+#ptr::after{left:0;top:-6px;width:8px;height:13px;border-radius:0 3px 3px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),1px 2px 3px rgba(0,0,0,.35)}
 .strip{display:flex;overflow-x:auto;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
 .th{flex:none;width:62px;height:62px;padding:6px 5px 8px;position:relative;border-right:1px solid var(--rule)}
@@ -116,19 +123,22 @@ main{grid-row:3;position:relative;min-height:0}
 #tags button{position:absolute;left:24px;z-index:2;display:grid;justify-items:start;align-content:center;gap:3px;min-height:44px;width:84px;text-align:left;font-size:13px;line-height:1.35;color:var(--ink2);text-wrap:balance}
 #tags .t-top{top:33%}#tags .t-bottom{top:61%}#tags .t-shoe{bottom:14px}
 #allTools{position:absolute;right:14px;bottom:18px;z-index:2}
-#panel{container-type:size;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;border-left:1px solid var(--groove);box-shadow:inset 1px 0 0 var(--hi)}
+#panel{container-type:size;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto;border-left:1px solid var(--groove);box-shadow:inset 1px 0 0 var(--hi)}
 .mod{padding:10px 11px;border-top:1px solid var(--groove);box-shadow:inset 0 1px 0 var(--hi)}.mod:first-child{border:0;box-shadow:none}
 #count{--n:clamp(72px,24cqh,138px);font-size:12.5px;line-height:1.4;font-weight:600;padding-top:14px;white-space:nowrap}
 #count .num{font-size:var(--n)}#count .num+.num{font-size:calc(var(--n)*.33)}
 #count.d2{--n:clamp(58px,18cqh,92px)}#count.d3{--n:clamp(44px,13cqh,64px)}#count .num+.num{margin-left:3px}
-#count p{margin-top:8px}
-.roll{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center;min-height:0}
+#count p{margin-top:8px}#count p>span{display:block}
+/* 大数字下面那句话：比家里最像的那件多配几条 */
+#count:has(.gain){--n:clamp(64px,19cqh,112px)}#count.d2:has(.gain){--n:clamp(54px,15cqh,84px)}#count.d3:has(.gain){--n:clamp(42px,12cqh,60px)}
+#count .gain{margin-top:7px;padding-top:5px;border-top:1px solid var(--groove);box-shadow:inset 0 1px 0 var(--hi)}
+#count .gain>span{display:block;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:var(--ink2)}#count .gain b{display:block;font-weight:600}#count .gain .num{font-size:2.1em;margin:0 1px}
+.roll{display:grid;grid-template:minmax(0,1fr)/44px minmax(0,1fr);gap:8px;align-items:center;min-height:0}#panel>.roll{padding-top:9px;padding-bottom:9px}
 .roll .wheel{height:100%;max-height:230px;min-height:28px}
-.roll p{font-size:12px;line-height:1.35}.roll span em{font-style:normal;display:none}.roll p b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;font-weight:600;margin-top:4px;word-break:break-all;text-wrap:balance}
+.roll p{font-size:12px;line-height:1.35}.roll span em{font-style:normal;display:none}.roll span{white-space:nowrap}.roll span .new{line-height:16px;font-size:11px;padding:0 3px;margin-right:3px}.roll p b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:13px;font-weight:600;margin-top:4px;word-break:break-all;text-wrap:balance}
+@container (min-height:276px){#count:has(.gain)~.roll p b{-webkit-line-clamp:2}}
 @container (min-height:450px){.roll span em{display:block}.roll p b{margin-top:7px}}
-@container (max-height:352px){#levBox{display:none}#panel>.mod{padding-top:7px;padding-bottom:7px}#count{padding-top:10px}}
-#panel:has(#rollB:not([hidden])){grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) auto}
-#levBox{padding:4px 2px 4px 5px}#lev{width:100%}
+@container (max-height:352px){#panel>.mod{padding-top:7px;padding-bottom:7px}#count{padding-top:10px}}
 #goBox .well{--k:clamp(74px,21cqh,98px)}#goBox{display:grid;justify-items:center;padding:10px 0}#goBox:has([hidden]){display:none}
 #allSide{grid-column:1/-1;overflow-y:auto;border-top:1px solid var(--groove);background:var(--plate);scrollbar-width:none}
 #allSide::-webkit-scrollbar{display:none}
@@ -173,7 +183,7 @@ main{grid-row:3;position:relative;min-height:0}
 #spin .dock .well{grid-column:2;grid-row:1/4}
 #names{font-weight:600;font-size:14px;line-height:1.4}
 #spinShoes{background:#f0f2ed;border-radius:7px;box-shadow:inset 0 0 0 1px var(--groove);width:max-content;max-width:100%}#spinShoes .th{height:54px;width:56px}#spinShoes .th:last-child{border:0}
-#dockRow{gap:10px;padding-bottom:4px}#dockRow .btn{font-size:14px;padding:0 11px 4px}#lock{padding-left:46px;min-height:46px}
+#dockRow{gap:10px;padding-bottom:4px}#dockRow .btn{font-size:14px;padding:0 11px 4px}
 #fitbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:4px}#fitbar .btn{min-width:46px}
 #fminus,#fplus{font-size:20px;padding:0 0 4px}
 
@@ -182,6 +192,7 @@ main{grid-row:3;position:relative;min-height:0}
 #hemA,#hemB{position:absolute;font-size:13px;line-height:1.2;font-weight:600;color:var(--ink)}
 #half>.say{padding:0;gap:0}
 #half h1{padding:9px 14px 8px;font-size:15px}
+#halfT{display:flex;align-items:center;justify-content:space-between}#halfT h1{min-width:0}#hk{margin:5px 10px 5px 0}
 #gain{display:grid}
 .tally{display:grid;grid-template-columns:1fr 1fr;background:var(--deck);border-top:1px solid var(--groove)}
 .tally p{display:flex;align-items:flex-end;gap:9px;padding:11px 12px 10px;font-size:14px;line-height:1.35;font-weight:600;color:var(--ink)}
@@ -195,10 +206,7 @@ main{grid-row:3;position:relative;min-height:0}
 .tools2{padding:12px;gap:12px;min-height:70px}
 #rollC{flex:1;max-width:150px;height:44px}
 #nextB{min-height:44px;text-align:left;font-size:12.5px;line-height:1.4;flex:1.1}#nextB b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#half.home #rollC,#half.home #nextB b{display:none}
-#half.home #nextB{flex:none;padding:0 11px 4px;font-size:14px;font-weight:500;border-radius:7px;background:var(--key);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),inset 0 -5px 0 rgba(0,0,0,.12),0 0 0 1px #5d7367,0 4px 0 #6d8477,0 6px 5px rgba(0,0,0,.26);transition:transform .09s,box-shadow .09s}
-#half.home #nextB:active{transform:translateY(4px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.1),0 0 0 1px #5d7367,0 1px 1px rgba(0,0,0,.35)}
-#half:not(.home) #nextB[hidden]~*,#half:has(#nextB[hidden]) #rollC{display:none}
+#half:has(#nextB[hidden]) #rollC{display:none}
 #half.none .dock,#half.none .fig>*,#half.none .fig::before,#half.none .fig::after{display:none}
 #half.none #gain{gap:14px;justify-items:start;padding:0 14px 16px}#half.none #gain .plain{padding:0}
 
@@ -213,7 +221,7 @@ main{grid-row:3;position:relative;min-height:0}
 
 /* 只剩这一身 */
 
-/* 录衣服、修一下、衣柜、冷静卡 */
+/* 录衣服、修一下、衣柜、票夹 */
 .dim{color:var(--ink2);font-size:14px}
 .sw{display:inline-block;width:20px;height:20px;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 2px rgba(0,0,0,.2);flex:none}
 .full{position:fixed;inset:0;background:var(--sheet);z-index:30;display:flex;flex-direction:column}
@@ -242,7 +250,7 @@ main{grid-row:3;position:relative;min-height:0}
 .got .pv{background:var(--paper);border-radius:7px;box-shadow:0 0 0 1px var(--groove);height:min(58vw,260px);display:flex;align-items:center;justify-content:center;padding:12px}.got .pv canvas{max-width:100%;max-height:100%;filter:drop-shadow(0 6px 9px rgba(30,50,40,.28)) drop-shadow(0 1px 1px rgba(0,0,0,.3));animation:up .42s cubic-bezier(.22,.8,.25,1)}
 @keyframes up{from{opacity:0;transform:translateY(-10px)}}
 .got.off .pv{opacity:.35}
-.got input[type=text]{width:100%;height:44px;border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--groove),inset 0 2px 3px rgba(0,0,0,.12);padding:0 10px;font:inherit;font-size:16px;font-weight:500;color:inherit}
+.got input[type=text],#iName{width:100%;height:44px;border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--groove),inset 0 2px 3px rgba(0,0,0,.12);padding:0 10px;font:inherit;font-size:16px;font-weight:500;color:inherit}
 .got .r{display:flex;align-items:center;gap:10px;min-height:44px}
 .cal{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 14px}.cal button{flex:none;display:flex;align-items:center;gap:8px}
 .work{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--desk);overflow:hidden}.work canvas{display:block;touch-action:none;background:var(--paper)}
@@ -251,6 +259,10 @@ main{grid-row:3;position:relative;min-height:0}
 /* 衣柜：一格一格 */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:16px 0}.it{font-size:14px;line-height:1.4;padding:0 8px;border-left:1px solid var(--rule)}
 .it .th{width:100%;height:150px;display:block;margin-bottom:6px;padding:4px 2px 8px;border:0;border-radius:5px}
+.chg{display:block;min-height:44px;padding:0 6px 0 0;color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.seg.what{display:flex;margin:0 0 18px}.seg.what button{flex:1;padding:0 2px;min-height:40px}.two2{margin:8px 0 2px}.two2 button{min-width:60px}
+#iPic{height:min(42vh,380px);margin-bottom:18px}#iPic img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(3px 7px 8px rgba(30,50,40,.26))}
+#iKind{display:flex;align-items:center;gap:14px;margin-bottom:16px}#iKind .two2{margin:0}#iKind button{min-width:84px;min-height:42px}.nm{display:grid;gap:6px;font-size:14px;color:var(--ink2)}#iDel{color:#b8210f}#iDel.sure{background:#b8210f;color:#fff}
 .it .th.hang[aria-pressed]{box-shadow:none}
 .it .th.hang img{filter:drop-shadow(3px 7px 8px rgba(30,50,40,.26)) drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 .it .del{display:block;min-height:44px;font-weight:500;color:#b8210f;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
@@ -293,8 +305,8 @@ main{grid-row:3;position:relative;min-height:0}
 #toast{position:fixed;z-index:60;left:50%;bottom:90px;transform:translateX(-50%);width:max-content;background:var(--dark);color:#fff;border-radius:7px;box-shadow:0 0 0 1px #0f1713,0 5px 14px rgba(20,35,28,.4);padding:9px 16px;font-size:14px;max-width:86vw;pointer-events:none}
 
 @media (max-width:379px){#all:not(.part){grid-template-columns:minmax(0,1fr) 114px}.mod{padding-left:9px;padding-right:6px}.roll{grid-template-columns:40px minmax(0,1fr);gap:6px}#bar{gap:6px;padding-left:8px;padding-right:8px}#bar .btn{padding:0 9px 4px}#now img{display:none}.tools2{gap:8px;padding:10px 8px}}
-@media (max-width:859px) and (max-height:720px){#wall .c>span{width:26px;height:26px;margin:2px 0 7px}#half .more{display:none}#lev{min-height:46px}.roll p b{-webkit-line-clamp:2}.dock .th{height:54px}.tally p{padding:8px 12px 7px}#half h1{padding:6px 14px}.tools2{padding:8px 12px 10px;min-height:60px}nav{padding-top:7px;padding-bottom:calc(11px + env(safe-area-inset-bottom,0px))}nav button{min-height:46px}}
-@media (max-width:859px){#half.home .more{display:none}#half.home .th{height:52px;width:52px}#half.home .seg button{padding:0 9px}#half.home .tools2{flex-wrap:nowrap;gap:8px;justify-content:space-between}}
+@media (max-width:859px) and (max-height:720px){#wall .c>span{width:26px;height:26px;margin:2px 0 7px}#half .more{display:none}.roll p b{-webkit-line-clamp:2}.dock .th{height:54px}.tally p{padding:8px 12px 7px}#half h1{padding:6px 14px}.tools2{padding:8px 12px 10px;min-height:60px}nav{padding-top:7px;padding-bottom:calc(11px + env(safe-area-inset-bottom,0px))}nav button{min-height:46px}}
+@media (max-width:859px){#half.home .more{display:none}#half.home .th{height:52px;width:52px}#hk button{padding:0 9px}}
 @media (min-width:860px){
   body{grid-template-rows:auto auto auto minmax(0,1fr)}
   #bar{padding:12px 28px 16px;gap:12px}#now b{font-size:16px}
@@ -305,7 +317,7 @@ main{grid-row:3;position:relative;min-height:0}
   #booth .say{padding:18px 20px 0 40px}#tapHint{left:42px;top:20px;font-size:14px}
   #booth::before,#cut::before,#booth::after,#cut::after{top:20px;bottom:20px;width:16px}#booth::after,#cut::after{width:28px}
   #panel{border-right:1px solid var(--groove)}.mod{padding:18px 20px}#count{--n:clamp(60px,26cqh,170px);font-size:15px}#count.d2{--n:clamp(50px,19cqh,118px)}#count.d3{--n:clamp(40px,14cqh,84px)}#panel>.mod{padding-top:clamp(6px,2.6cqh,18px);padding-bottom:clamp(6px,2.6cqh,18px)}
-  .roll{grid-template-columns:58px minmax(0,1fr);gap:14px}.roll p{font-size:13px}.roll p b{font-size:15px}#levBox{padding:8px 14px}.lev{font-size:15px}#goBox{padding:20px 0}.well{--k:118px}#goBox .well{--k:clamp(62px,20cqh,118px)}#goBox .go{font-size:clamp(18px,4.6cqh,24px)}.go{font-size:24px}
+  .roll{grid-template-columns:58px minmax(0,1fr);gap:14px}.roll p{font-size:13px}.roll p b{font-size:15px}#goBox{padding:20px 0}.well{--k:118px}#goBox .well{--k:clamp(62px,20cqh,118px)}#goBox .go{font-size:clamp(18px,4.6cqh,24px)}.go{font-size:24px}
   #allSide{grid-column:auto;border:0}
   #allSide .th{width:62px;height:62px}#allTop{padding:0 16px 0 0;min-height:62px}.key{padding:16px}
   #tags{display:block}#tags button{left:max(44px,calc(50% - 330px));width:120px;font-size:14px}
@@ -323,10 +335,13 @@ main{grid-row:3;position:relative;min-height:0}
   #startTip{right:calc(50% - 290px)}#toast{bottom:40px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-/* 面板矮的时候：先收拨杆，再收小字，最后数字和按钮一起缩小，互相不压 */
-@container (max-height:352px){#panel:has(#rollB:not([hidden])) .roll span{display:none}#panel:has(#rollB:not([hidden])) .roll p b{margin-top:0;-webkit-line-clamp:2}#panel>.roll{padding-top:6px;padding-bottom:6px}}
-@container (max-height:275px){#count{--n:clamp(40px,21cqh,58px);padding-top:8px}#count.d2{--n:clamp(36px,19cqh,52px)}#count.d3{--n:clamp(30px,15cqh,40px)}#count p{margin-top:4px;height:1.4em;overflow:hidden}#panel>.mod{padding-top:6px;padding-bottom:5px}#panel>.roll{grid-template-columns:36px minmax(0,1fr);gap:7px;padding-top:4px;padding-bottom:4px}.roll p b{margin-top:2px;-webkit-line-clamp:1}#panel:has(#rollB:not([hidden])) .roll p b{-webkit-line-clamp:1}#panel:has(#rollB:not([hidden])) .wheel{min-height:24px}#goBox .well{--k:clamp(52px,27cqh,68px)}#goBox .go{font-size:16px}}
-@media (max-width:859px) and (max-height:680px){#half.home .th{height:44px;width:46px}#half.home .tools2{padding:5px 12px 7px;min-height:52px}.tally .num{font-size:52px}.tally p{padding:6px 12px 5px}}
+/* 面板矮的时候：先把那句话缩短、收小字，最后数字和按钮一起缩小，互相不压 */
+@container (max-height:470px){#count p:has(+.gain)>span{display:none}#count .gain{border:0;box-shadow:none;margin-top:0;padding-top:0}#count .gain>span{font-weight:600;color:inherit}#count:has(.gain){--n:clamp(56px,17cqh,80px)}.roll{padding-top:7px;padding-bottom:7px}.roll p b{-webkit-line-clamp:2}}
+@container (max-height:352px){#count,#count:has(.gain){--n:clamp(50px,18cqh,62px)}#count.d2,#count.d2:has(.gain){--n:clamp(44px,16cqh,54px)}#count.d3,#count.d3:has(.gain){--n:clamp(38px,13cqh,44px)}#goBox{padding:8px 0}#goBox .well{--k:clamp(64px,21cqh,74px)}.roll span{display:none}.roll p b{margin-top:0;-webkit-line-clamp:2}#panel>.roll{padding-top:6px;padding-bottom:6px}}
+@container (max-height:299px){#count .gain>span{display:none}}
+@container (max-height:275px){#count{padding-top:8px}#count,#count:has(.gain){--n:clamp(36px,19cqh,50px)}#count.d2,#count.d2:has(.gain){--n:clamp(32px,17cqh,46px)}#count.d3,#count.d3:has(.gain){--n:clamp(28px,14cqh,38px)}#count p{margin-top:4px;height:1.4em;overflow:hidden}#count .gain{margin-top:0;height:auto;line-height:1.1}#count .gain .num{font-size:1.7em}#panel>.mod{padding-top:6px;padding-bottom:5px}#panel>.roll{grid-template-columns:36px minmax(0,1fr);gap:7px;padding-top:4px;padding-bottom:4px}.roll p b{margin-top:2px;-webkit-line-clamp:1}.roll .wheel{min-height:24px}#goBox .well{--k:clamp(52px,27cqh,68px)}#goBox .go{font-size:16px}}
+@media (max-width:859px) and (max-height:680px){#half.home .th{height:44px;width:46px}#half.home .tools2{padding:5px 12px 7px;min-height:52px}#hk{margin:2px 10px 2px 0}#hk button{min-height:32px}#half.home h1{padding:3px 12px;font-size:14px}.tally .num{font-size:52px}.tally p{padding:6px 12px 5px}}
+@container (max-height:236px){#count p:has(+.gain){display:none}#count .gain{margin-top:4px}}
 /* 手机横过来：大图、面板、小图墙并排；转着配和对半比也左右分 */
 @media (max-width:859px) and (max-height:500px) and (orientation:landscape){
   #all:not(.part){grid-template:minmax(0,1fr)/minmax(0,1fr) 122px 44%}#all:not(.part) #allSide{grid-column:auto;border-top:0}
@@ -343,6 +358,7 @@ main{grid-row:3;position:relative;min-height:0}
 .press{position:fixed;z-index:35;overflow:hidden;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(20,32,26,.35)) drop-shadow(0 9px 12px rgba(20,32,26,.28))}
 .press .tk{position:absolute;left:0;top:0;pointer-events:auto}
 .tk{display:flex;flex-direction:column;background:linear-gradient(#fdfdf9,#f7f7f0);color:var(--ink);text-align:left;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/9px 100% repeat-x;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/9px 100% repeat-x}
+.shop,.one.tk .shop{display:block;flex:none;padding:10px 0 7px;margin:0 10px;min-height:0;border:0;border-bottom:1px dashed #9aa79f;background:none;text-align:center;font-size:13px;font-weight:700;line-height:1.3;letter-spacing:.16em;text-indent:.16em;color:var(--ink)}
 .tk .pic,.one.tk .pic{background:none;border:0;position:relative;display:block;flex:1;min-height:0;padding:8px 6px 4px}.tk canvas{display:block;width:100%;height:100%;object-fit:contain}
 .hues{display:flex;flex:none;height:18px}.hues i{flex:1;display:block}
 .tk .txt,.one.tk .txt{display:flex;gap:9px;align-items:flex-start;padding:9px 10px 13px;font-size:12px;line-height:1.4;min-height:58px;background:none;border:0}.tk .txt b{flex:none;font-size:12px;font-weight:600;white-space:nowrap}.tk .txt .num{font-size:38px;margin:0 2px;color:var(--ink);vertical-align:-1px}.tk .txt span,.one.tk .txt span{display:inline;padding:0;min-height:0;border:0;background:none;font-size:inherit}.one.tk .txt .num{font-size:38px;line-height:.76}.tk .txt>span{text-wrap:balance}.tk .txt em{font-style:normal;color:var(--dim)}
@@ -377,14 +393,13 @@ main{grid-row:3;position:relative;min-height:0}
   <section class="view" id="all" hidden aria-label="看全部">
     <div class="fig" id="booth"><canvas id="allFig"></canvas>
       <div class="say"><h1 id="allH"></h1><div id="allSlip" aria-live="polite"></div><p id="allP"></p></div>
-      <div id="tags"></div><p id="tapHint" hidden>点衣服换下一件，按住看细节</p>
+      <i id="ptr" aria-hidden="true" hidden></i><div id="tags"></div><p id="tapHint" hidden>点衣服换下一件，按住看细节</p>
       <div class="lens" id="allLens" hidden><button data-v="neck" aria-label="近看领口"><canvas></canvas></button><button data-v="wrist" aria-label="近看手腕"><canvas></canvas></button></div>
       <div id="allTools"><button class="btn ink" id="more" hidden>录家里的衣服</button></div></div>
     <div class="deck" id="panel">
       <div class="mod" id="count" aria-hidden="true"></div>
       <div class="mod roll" id="rollA"></div>
       <div class="mod roll" id="rollB"></div>
-      <div class="mod" id="levBox"><button class="lev" id="lev"></button></div>
       <div class="mod" id="goBox"><span class="well"><button class="go" id="keepA">这套行</button></span><i class="slot" aria-hidden="true"></i></div></div>
     <div id="allSide">
       <div id="allTop"><div class="strip" id="allShoes" aria-label="换鞋"></div><div class="seg" id="look"><button data-v="fig" aria-pressed="true">看人</button><button data-v="dots" aria-pressed="false">看颜色</button></div></div>
@@ -398,17 +413,17 @@ main{grid-row:3;position:relative;min-height:0}
     <div class="say"><h1 id="spinH"></h1><div id="spinSlip" aria-live="polite"></div></div>
     <div class="fig" id="wheel" tabindex="0" aria-label="搭配转架，左右方向键换裤子，上下方向键换上衣"><canvas id="spinC"></canvas><div class="lens" id="spinLens" hidden><button data-v="neck" aria-label="近看领口"><canvas></canvas></button><button data-v="wrist" aria-label="近看手腕"><canvas></canvas></button></div></div>
     <div class="dock deck"><i class="slot" aria-hidden="true"></i><span class="well"><button class="go" id="keepB">这套行</button></span><p id="names"></p><div class="strip" id="spinShoes" aria-label="换鞋"></div>
-      <div class="row" id="dockRow"><button class="btn" id="rand">随便转</button><button class="btn" id="fit">调大小</button><button class="lev" id="lock" aria-pressed="true"></button></div>
+      <div class="row" id="dockRow"><button class="btn" id="rand">随便转</button><button class="btn" id="fit">调大小</button></div>
       <div id="fitbar" hidden><div class="seg" id="fitKind"><button data-v="top">上衣</button><button data-v="bottom">裤子</button><button data-v="shoe">鞋</button><button data-v="me">头</button></div><button class="btn" id="fminus" aria-label="缩小">−</button><button class="btn" id="fplus" aria-label="放大">＋</button><button class="btn ink" id="fitok">好了</button></div></div>
   </section>
 
   <section class="view" id="half" hidden aria-label="对半比">
-    <div class="say"><h1 id="halfH"></h1><div id="gain"></div></div>
+    <div class="say"><div id="halfT"><h1 id="halfH"></h1><div class="seg" id="hk"><button data-v="top">上衣</button><button data-v="bottom">裤子</button><button data-v="shoe">鞋</button></div></div><div id="gain"></div></div>
     <div class="fig" id="cut"><canvas id="cutC"></canvas><span id="hemA"></span><span id="hemB"></span></div>
     <div class="dock">
       <div class="pair" id="vsRow"><span id="vsL">左边</span><div class="strip" id="vs" aria-label="跟哪件比"></div></div>
       <div class="pair" id="withRow"><span>右边</span><div class="strip" id="withS" aria-label="拿哪件来比"></div></div>
-      <div class="row tools2 deck"><div class="seg" id="hk"><button data-v="top">上衣</button><button data-v="bottom">裤子</button><button data-v="shoe">鞋</button></div><div class="seg" id="how"><button data-v="half" aria-pressed="true">对半</button><button data-v="side" aria-pressed="false">并排</button></div><div class="wheel flat" id="rollC" role="group"></div><button id="nextB"></button></div></div>
+      <div class="row tools2 deck"><div class="seg" id="how"><button data-v="half" aria-pressed="true">对半</button><button data-v="side" aria-pressed="false">并排</button></div><div class="wheel flat" id="rollC" role="group"></div><button id="nextB"></button></div></div>
   </section>
 </main>
 
@@ -416,7 +431,7 @@ main{grid-row:3;position:relative;min-height:0}
   <button role="tab" data-m="all"><b>看全部</b></button>
   <button role="tab" data-m="spin"><b>转着配</b></button>
   <button role="tab" data-m="half"><b>对半比</b></button>
-  <button id="tCard"><b>冷静卡</b><i class="stubs" aria-hidden="true"></i><span></span></button>
+  <button id="tCard"><b>票夹</b><i class="stubs" aria-hidden="true"></i><span></span></button>
 </nav>
 <section class="full" id="add" role="dialog" aria-modal="true" hidden aria-label="录衣服"><div class="in">
   <div class="hd"><button class="link" id="aCancel">取消</button><h2 id="aTitle"></h2><span></span></div>
@@ -429,15 +444,20 @@ main{grid-row:3;position:relative;min-height:0}
 </div></section>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fPick" accept="image/*" hidden>
 <section class="full" id="closet" role="dialog" aria-modal="true" hidden aria-label="衣柜"><div class="in">
-  <div class="hd"><button class="link" data-close>返回</button><h2>衣柜</h2><button class="link" id="cEdit">整理</button></div>
+  <div class="hd"><button class="link" data-close>返回</button><h2>衣柜</h2><span></span></div>
   <div class="sc" id="cBody"></div><div class="ft"><button class="btn ink" id="cAdd">录家里的衣服</button></div>
+</div></section>
+<section class="full" id="item" role="dialog" aria-modal="true" hidden aria-label="改这件衣服"><div class="in">
+  <div class="hd"><button class="link" id="iBack">返回</button><h2>改这件</h2><span></span></div>
+  <div class="sc"><div id="iPic"></div><div id="iKind"></div><label class="nm">名字<input type="text" id="iName" maxlength="16"></label></div>
+  <div class="ft"><button class="btn" id="iDel">删掉</button><button class="btn ink" id="iOk">存好</button></div>
 </div></section>
 <section class="full" id="fine" role="dialog" aria-modal="true" hidden aria-label="精修"><div class="in">
   <div class="hd"><button class="link" id="pBack">返回</button><h2>精修</h2><span></span></div>
   <div class="sc" id="pBody"></div><div class="ft" id="pFoot" hidden><button class="btn" id="pNo">先不换</button><button class="btn ink" id="pYes">就这样</button></div>
 </div></section>
-<section class="full" id="card" role="dialog" aria-modal="true" hidden aria-label="冷静卡"><div class="in">
-  <div class="hd"><button class="link" data-close>返回</button><h2 id="kT">冷静卡</h2><span></span></div>
+<section class="full" id="card" role="dialog" aria-modal="true" hidden aria-label="票夹"><div class="in">
+  <div class="hd"><button class="link" data-close>返回</button><h2>票夹</h2><span></span></div>
   <div class="sc" id="kBody"></div><div class="ft" id="kFoot"><button class="btn" id="kNo">不买了</button><button class="btn ink" id="kYes">买了，放进衣柜</button></div>
 </div></section>
 <section class="full" id="me" role="dialog" aria-modal="true" hidden aria-label="现在的我"><div class="in">

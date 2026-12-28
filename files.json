@@ -1,0 +1,17 @@
+{
+"app.js": "9f87910e237e254c",
+"level.js": "b0fdde67e6860a2e",
+"look.js": "2dcfa989e1a9ec4d",
+"me.js": "626969e51d13c93b",
+"num.woff2": "bbef6fb9c40b27d7",
+"ort-wasm-simd-threaded.mjs": "745eb7c0ce6f18a6",
+"ort-wasm-simd-threaded.wasm": "207d02be4591c156",
+"ort.wasm.min.js": "e66568724f8848e5",
+"seg-worker.js": "6d92b5a60bf391fc",
+"seg.js": "908ff3e9fedfa468",
+"stage.js": "a76b37a81fa9ab1d",
+"store.js": "c06229e2177cea73",
+"ticket.js": "fde595bb1beeb60b",
+"tips.js": "b6653da851140b98",
+"index.html": "3c408b6617ae1ad2"
+}

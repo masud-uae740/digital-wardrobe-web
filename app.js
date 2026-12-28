@@ -4,7 +4,7 @@ const KINDS = ['top', 'bottom', 'shoe'], KN = { top: '上衣', bottom: '裤子',
 /* 画面坐标：520×880。肩、腰、裤脚、地面的位置固定（用几张全身照量出来的平均值），每件衣服都往这上面对 */
 const VW = 520, VH = 880, CX = 260, SHY = 130, SHW = 240, HIPW = 172, WAY = 326, ANK = 786, FLY = 834;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { items: [], pic: {}, trying: null, sel: { top: null, bottom: null, shoe: null }, mode: 'all', lock: true, look: 'fig', how: 'half', cut: 260, vs: null, right: null, hk: 'top', turned: 0, fit: null, src: {} };
+const S = { items: [], pic: {}, trying: null, sel: { top: null, bottom: null, shoe: null }, mode: 'all', dk: 'bottom', look: 'fig', how: 'half', cut: 260, vs: null, right: null, hk: 'top', turned: 0, fit: null, src: {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let toastT;
@@ -27,7 +27,7 @@ function note(err) {
   else if (!t && Store.db && queue.length && (err || !navigator.onLine)) t = queue.length + ' 项还没存好，先别关，联网后自动存';
   $('note').textContent = t; $('note').hidden = !t;
 }
-const row = it => { const { id, kind, name, colors, status, calibrated, outfits, wore, asset, w, h, T, an, photo, at, rough, src, T0, gain, flat, hand } = it; return Object.assign({ id, kind, name, colors, status, calibrated: !!calibrated, outfits: outfits || [], wore: Array.isArray(wore) ? wore : [], asset: asset || '', w, h, T, an, photo, at }, rough ? { rough: true, src: src || '', T0: T0 || T, gain: gain || null, flat: !!flat, hand: !!hand } : null); };
+const row = it => { const { id, kind, name, colors, status, calibrated, outfits, wore, asset, w, h, T, an, photo, at, rough, src, T0, gain, flat, hand, solo } = it; return Object.assign({ id, kind, name, colors, status, calibrated: !!calibrated, outfits: outfits || [], wore: Array.isArray(wore) ? wore : [], asset: asset || '', w, h, T, an, photo, at }, rough ? { rough: true, src: src || '', T0: T0 || T, gain: gain || null, flat: !!flat, hand: !!hand, solo: !!solo } : null); };
 function saveItem(it, blob) {
   if (it.demo) return;
   if (blob) push(async () => { if (!it.asset) { const a = await Store.assets.upload(blob); it.asset = a.id; } await Store.db.doc('items/' + it.id).set(row(it)); });
@@ -130,11 +130,10 @@ function place(cuts, raw, pose) { /* raw 是校准前的，用来看衣摆有没
   } return out;
 }
 
-/* ───── 衣柜、冷静卡 ───── */
+/* ───── 衣柜、票夹 ───── */
 const hit = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) fn(b); }; };
-let editing = false;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.full').hidden = true; render(); });
-$('bCloset').onclick = () => { endFit(); editing = false; closet(); $('closet').hidden = false; }; $('cEdit').onclick = () => { editing = !editing; closet(); }; $('cAdd').onclick = () => { $('closet').hidden = true; openAdd('home'); }; $('bNew').onclick = () => { endFit(); openAdd('new'); };
+$('bCloset').onclick = () => { endFit(); closet(); $('closet').hidden = false; }; $('cAdd').onclick = () => { $('closet').hidden = true; openAdd('home'); }; $('bNew').onclick = () => { endFit(); openAdd('new'); };
 /* 备份：导出成一个文件。搬家：Claude 里不能下载文件，就复制出一大段文字，到新网址粘贴进去。导入只在不是 Claude 里时有（那时数据存在这台设备上） */
 let mv = null;
 const backupBar = () => {
@@ -166,15 +165,33 @@ $('bkFile').onchange = async e => {
   try { const b = await Backup.read(f); await Store.local.put(b.docs, b.files); toast('导入了 ' + b.n + ' 件，正在刷新'); setTimeout(() => location.reload(), 900); } catch (er) { toast('这个文件不是衣柜备份'); }
 };
 function closet() {
-  $('cEdit').textContent = editing ? '好了' : '整理'; const cell = it => '<div class="it"><button class="th hang" data-id="' + it.id + '" aria-label="' + esc(it.name) + '">' + img(it) + (it.rough ? '<i class="soon">待精修</i>' : '') + '</button>' + esc(it.name) + (editing ? '<button class="del" data-del="' + it.id + '">删掉</button>' : '') + '</div>', nw = S.items.filter(i => i.status === 'new');
+  const cell = it => '<div class="it"><button class="th hang" data-id="' + it.id + '" aria-label="' + esc(it.name) + '">' + img(it) + (it.rough ? '<i class="soon">待精修</i>' : '') + '</button>' + esc(it.name) + '<button class="chg" data-mod="' + it.id + '" aria-label="' + esc(it.name) + '，改或删">改 / 删</button></div>', nw = S.items.filter(i => i.status === 'new');
   $('cBody').innerHTML = fineBar() + (nw.length ? '<h3>在试的</h3><div class="grid">' + nw.map(cell).join('') + '</div>' : '') + KINDS.map(k => { const l = S.items.filter(i => i.kind === k && i.status === 'home'); return '<h3>' + KN[k] + ' <span class="num">' + l.length + '</span></h3>' + (l.length ? '<div class="grid">' + l.map(cell).join('') + '</div>' : '<p class="dim">还没有。先录最近一个月穿过的就够。</p>'); }).join('') + backupBar();
 }
 function arm(b, t, fn) { if (b.dataset.armed) return fn(); b.dataset.armed = 1; const o = b.textContent; b.textContent = t; setTimeout(() => { delete b.dataset.armed; if (b.isConnected) b.textContent = o; }, 3500); }
 function remove(id) { const it = byId(id); if (!it) return; S.items = S.items.filter(i => i !== it); if (S.trying === id) S.trying = null; delete S.pic[id]; S.vs = S.right = null; dropItem(it); }
-hit('cBody', b => { if (b.dataset.bk) return backup(b.dataset.bk); if ('fine' in b.dataset) return polish(); if (b.dataset.del) return arm(b, '再点一次删掉', () => { remove(b.dataset.del); closet(); }); const it = byId(b.dataset.id); if (!it || editing) return; const t = tryItem(); if (it.status === 'new') { S.trying = it.id; S.lock = true; S.vs = null; S.sel[it.kind] = it.id; S.mode = 'all'; } else if (t && t.kind === it.kind) { S.vs = it.id; S.sel[t.kind] = t.id; S.mode = 'half'; } else { S.sel[it.kind] = it.id; if (S.mode === 'half' && !t) { S.hk = it.kind; S.right = it.id; } } $('closet').hidden = true; render(); });
+hit('cBody', b => { if (b.dataset.bk) return backup(b.dataset.bk); if ('fine' in b.dataset) return polish(); if (b.dataset.mod) return openItem(b.dataset.mod); const it = byId(b.dataset.id); if (!it) return; const t = tryItem(); if (it.status === 'new') { S.trying = it.id; S.vs = null; S.sel[it.kind] = it.id; S.mode = 'all'; } else if (t && t.kind === it.kind) { S.vs = it.id; S.sel[t.kind] = t.id; S.mode = 'half'; } else { S.sel[it.kind] = it.id; if (S.mode === 'half' && !t) { S.hk = it.kind; S.right = it.id; } } $('closet').hidden = true; render(); });
+/* 一件衣服：改名字、改成上衣或裤子、删掉 */
+let I = null; const AUTO = /^(.{2})(长外套|上衣|裤子)\d*$/; /* 自动起的名字，改类别时跟着改 */
+function openItem(id) { const it = byId(id); if (!it) return; I = { id, kind: it.kind }; $('iName').value = it.name; $('iPic').innerHTML = img(it); $('iKind').innerHTML = it.kind === 'shoe' ? '' : '<span>这件是</span>' + kindSeg(it.kind, 'data-to'); const b = $('iDel'); b.textContent = '删掉'; delete b.dataset.armed; b.classList.remove('sure'); $('item').hidden = false; }
+hit('iKind', b => { I.kind = b.dataset.to; const it = byId(I.id), n = $('iName'), v = n.value.trim(); if (it && AUTO.test(it.name) && (v === it.name || v === I.hint)) n.value = I.hint = I.kind === it.kind ? it.name : it.name.replace(AUTO, '$1' + KN[I.kind]); $('iKind').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('iBack').onclick = () => { $('item').hidden = true; I = null; };
+$('iDel').onclick = e => { const b = e.currentTarget; if (!b.dataset.armed) { b.dataset.armed = 1; b.classList.add('sure'); b.textContent = '确定删掉'; return; } const it = byId(I.id); remove(I.id); $('iBack').onclick(); closet(); render(); toast('删掉了' + (it ? '：' + it.name : '')); };
+$('iOk').onclick = async () => {
+  const it = byId(I.id), to = I.kind, name = $('iName').value.trim(); if (!it) return $('iBack').onclick(); const own = name && name !== it.name && name !== I.hint;
+  if (to !== it.kind && !(await recast(it, to))) return toast('这张图没打开，刷新一下再试'); if (own) { it.name = name; saveItem(it); } $('iBack').onclick(); closet(); fresh(); wallSig = ''; render(); toast('改好了');
+};
+/* 录错的改过来：同一张图按新的类别重新量肩、腰、裤脚。以前用它定好的搭配位置不对了，去掉 */
+async function recast(it, to) {
+  const im = new Image(); im.src = S.pic[it.id] ? S.pic[it.id].url : urlOf(it); try { await im.decode(); } catch (e) { return false; }
+  const c = Seg.canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); const p = place({ [to]: c })[to], old = it.kind, auto0 = AUTO.test(it.name);
+  S.items.forEach(i => { const n = (i.outfits || []).length; if (n) i.outfits = i.outfits.filter(s => !s.split('|').includes(it.id)); if (i !== it && n !== (i.outfits || []).length) saveItem(i); });
+  Object.assign(it, { kind: to, w: p.w, h: p.h, T: p.T, an: p.an, outfits: [], wore: [] }); if (it.rough) { it.T0 = Object.assign({}, p.T); it.solo = true; } if (auto0) { it.name = ''; it.name = auto(to, { colors: it.colors, an: p.an, T: p.T }); }
+  if (S.sel[old] === it.id) delete S.sel[old]; S.sel[to] = it.id; S.vs = S.right = null; if (!it.demo) newPic(it, p.cut); return true;
+}
 function openCard() {
-  const t = tryItem(), v = kept(), n = v.length, b = $('kBody'); $('kT').textContent = t ? '冷静卡' : '定好的'; $('kFoot').hidden = !t;
-  b.innerHTML = '<p class="big">' + (t ? esc(t.name) + '能配成 <span class="num">' + n + '</span> 套' : n ? '定好了 <span class="num">' + n + '</span> 套' : '还没有定好的') + '</p>' + (!t ? n ? '' : '<p class="dim">看到顺眼的一身，点「这套行」，就会收在这里。</p>' : n < 2 ? (S.turned || n ? '<p class="warn">不到 2 套，买回去容易吃灰。</p>' : '<p class="dim">还没开始配。看到顺眼的一身，点「这套行」。</p>') : '') + '<div class="cards"></div>';
+  const t = tryItem(), v = kept(), n = v.length, b = $('kBody'), num = '<span class="num">' + n + '</span>'; $('kFoot').hidden = !t;
+  b.innerHTML = '<p class="big">' + (!n ? t ? esc(t.name) + '还没有配成的' : '还没有定好的' : (t ? esc(t.name) + (n > 1 ? '能' : '只') + '配成 ' : '定好了 ') + num + ' 套') + '</p>' + (n ? '' : '<p class="dim">看到顺眼的一身，点「这套行」，就会收在这里。</p>') + '<div class="cards"></div>';
   Ticket.list().forEach((s, i) => { const o = unpack(s), f = document.createElement('button'); f.className = 'one'; Ticket.face(s, i + 1, f, 1); f.onclick = () => { KINDS.forEach(k => { if (o[k]) S.sel[k] = o[k].id; }); $('card').hidden = true; go('all'); }; b.lastElementChild.append(f); }); if (!n && t) b.insertAdjacentHTML('beforeend', '<div class="alone">' + img(t) + '</div>'); $('card').hidden = false;
 }
 $('kNo').onclick = e => arm(e.currentTarget, '再点一次，删掉这件', () => { remove(S.trying); $('card').hidden = true; render(); toast('没买，已经拿掉'); });
@@ -186,20 +203,23 @@ function openAdd(mode) { A = { mode, shoe: false }; $('fCam').setAttribute('capt
 const forMe = () => !!A && (A.mode === 'me' || A.mode === 'wrist' || A.mode === 'look');
 function ask() {
   if (forMe()) return askMe(); if (A.only) return askShoe();
+  const w = A.want || '', W = { '': ['随手拍一张', A.mode === 'new' ? '在试衣间穿上，对着镜子拍就行。' : '半身、全身、平铺都行，上衣和裤子会一起录进去。'], top: ['拍一件上衣', '穿着、平铺、挂着都行。只录上衣，别的不录。'], bottom: ['拍一条裤子', '穿着、平铺、挂着都行。只录裤子，别的不录。'] }[w];
   $('aTitle').textContent = A.mode === 'new' ? '试新衣服' : '录家里的衣服'; $('aFoot').hidden = true;
-  $('aBody').innerHTML = '<p class="big">随手拍一张</p><p class="dim">' + (A.mode === 'new' ? '在试衣间穿上，对着镜子拍就行。' : '半身、全身、平铺都行，上衣和裤子会一起录进去。') + '</p>' + Tips.card('wear', { shoe: A.shoe }) +
-    '<label class="chk"><input type="checkbox" id="wShoe"' + (A.shoe ? ' checked' : '') + '>也录鞋（要拍到脚）</label><div style="display:flex;gap:10px;margin-top:16px"><button class="btn ink" style="flex:1" data-f="fCam">拍照</button><button class="btn" style="flex:1" data-f="fPick">从相册选</button></div><p style="margin-top:16px"><button class="link" style="margin-left:-6px" data-only="1">只有一双鞋，没穿在脚上？点这里</button></p>';
+  $('aBody').innerHTML = pickKind() + '<p class="big">' + W[0] + '</p><p class="dim">' + W[1] + '</p>' + Tips.card('wear', { shoe: A.shoe && !w, first: w === 'bottom' ? 'leg' : '' }) +
+    (w ? '' : '<label class="chk"><input type="checkbox" id="wShoe"' + (A.shoe ? ' checked' : '') + '>也录鞋（要拍到脚）</label>') + '<div style="display:flex;gap:10px;margin-top:16px"><button class="btn ink" style="flex:1" data-f="fCam">拍照</button><button class="btn" style="flex:1" data-f="fPick">从相册选</button></div>';
 }
+/* 拍之前先说清楚拍的是什么，就不会认错。不选也行，它自己认 */
+const pickKind = () => '<div class="seg what" role="group" aria-label="这张拍的是什么">' + [['', '自动认'], ['top', '只有上衣'], ['bottom', '只有裤子'], ['shoe', '只有鞋']].map(([v, t]) => '<button data-what="' + v + '" aria-pressed="' + (v === (A.only ? 'shoe' : A.want || '')) + '">' + t + '</button>').join('') + '</div>';
 /* 单独拍的鞋 */
 function askShoe() {
   $('aTitle').textContent = A.mode === 'new' ? '试新鞋' : '录家里的鞋'; $('aFoot').hidden = true;
-  $('aBody').innerHTML = '<p class="big">拍一双鞋</p><p class="dim">鞋头朝哪都行，会自动转向前。正侧面拍的只能摆在脚边看颜色。</p>' + Tips.card('shoes') + '<div style="display:flex;gap:10px;margin-top:16px"><button class="btn ink" style="flex:1" data-f="fCam">拍照</button><button class="btn" style="flex:1" data-f="fPick">从相册选</button></div><p style="margin-top:16px"><button class="link" style="margin-left:-6px" data-only="">还是录衣服</button></p>';
+  $('aBody').innerHTML = pickKind() + '<p class="big">拍一双鞋</p><p class="dim">鞋头朝哪都行，会自动转向前。正侧面拍的只能摆在脚边看颜色。</p>' + Tips.card('shoes') + '<div style="display:flex;gap:10px;margin-top:16px"><button class="btn ink" style="flex:1" data-f="fCam">拍照</button><button class="btn" style="flex:1" data-f="fPick">从相册选</button></div>';
 }
 $('aBody').addEventListener('change', e => { if (e.target.id !== 'wShoe') return; A.shoe = e.target.checked; $('aBody').querySelector('.tp').outerHTML = Tips.card('wear', { shoe: A.shoe, first: A.shoe ? 'feet' : 'leg' }); });
 $('aCancel').onclick = () => { if (forMe()) return closeShot(); $('add').hidden = true; A = null; render(); }; $('aRe').onclick = ask;
 ['fCam', 'fPick'].forEach(id => $(id).onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !A) return; const im = new Image(); im.src = URL.createObjectURL(f); try { await im.decode(); } catch (x) { return toast('这张照片打不开，换一张'); }
-  const k = Math.min(1, 1300 / Math.max(im.naturalWidth, im.naturalHeight)), c = Seg.canvas(im.naturalWidth * k, im.naturalHeight * k), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); const u = unframe(c, im); if (!A) return; A.src = u; A.was = u === c ? im.src : u.toDataURL('image/jpeg', .85); analyse(A.was);
+  const k = Math.min(1, 1300 / Math.max(im.naturalWidth, im.naturalHeight)), c = Seg.canvas(im.naturalWidth * k, im.naturalHeight * k), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); const u = unframe(c, im); if (!A) return; A.src = u; A.solo = A.split = false; A.hand = null; A.P = null; A.was = u === c ? im.src : u.toDataURL('image/jpeg', .85); analyse(A.was);
 });
 /* 截图：照片上下（左右）的黑边、白边和按钮文字裁掉，只留照片。盖在照片上的字和按钮去不掉 */
 function unframe(c, im) {
@@ -221,11 +241,11 @@ async function analyse(url) {
   if (forMe()) return gotMe(url);
   const me = A; $('aFoot').hidden = true; $('aBody').innerHTML = '<div class="shot"><img alt="刚拍的照片" src="' + url + '"></div><div class="busy" role="status"><div id="bt">正在认衣服，几秒就好</div><progress id="bp"></progress></div>';
   try {
-    const got = await (me.only ? Seg.shoes : Seg.find)(me.src, { quick: true, shoe: me.shoe, tell: (n, p) => { if (A !== me || !$('bt')) return; if (p < 1) { $('bt').textContent = '正在准备抠图工具，只有第一次要等'; $('bp').max = 1; $('bp').value = p; } else { $('bt').textContent = '正在认衣服，几秒就好'; $('bp').removeAttribute('value'); } } });
+    const got = await (me.only ? Seg.shoes : Seg.find)(me.src, { quick: true, shoe: me.shoe && !me.want, want: me.want, solo: me.solo, split: me.split, tell: (n, p) => { if (A !== me || !$('bt')) return; if (p < 1) { $('bt').textContent = '正在准备抠图工具，只有第一次要等'; $('bp').max = 1; $('bp').value = p; } else { $('bt').textContent = '正在认衣服，几秒就好'; $('bp').removeAttribute('value'); } } });
     if (A !== me) return; me.cuts = {}; me.lev = null; me.info = got.info; for (const k in got) me.cuts[k] = got[k].cut;
     if (me.only) { if (!me.cuts.shoe) return none('没找到鞋', '换一张背景干净一点、鞋占画面大一点的。'); me.pose = Pose.of(me.cuts.shoe); return await results(); }
     /* 画面里没有人，认出来的又只是一小片：多半是单独拍的鞋或别的东西 */
-    if (got.info && got.info.head < .004 && !got.bottom && (!got.top || got.top.area < .12)) return none('没认出衣服', '如果拍的是鞋，点「这是鞋」。衣服的话换一张正面的，让它占画面大一点。');
+    if (!me.want && got.info && got.info.head < .004 && !got.bottom && (!got.top || got.top.area < .12)) return none('没认出衣服', '如果拍的是鞋，点「这是鞋」。衣服的话换一张正面的，让它占画面大一点。');
     if (!Object.keys(me.cuts).length) return none('没认出衣服', '换一张正面的，让衣服占画面大一点。也可以自己把它圈出来。'); await results();
   } catch (e) { if (A === me) none('抠衣服没成功', '可能是网络断了，再试一次。也可以自己把它圈出来。'); }
 }
@@ -287,12 +307,22 @@ const Pose = {
   next(o) { return Object.assign({}, o, { n: (o.n + 1) % 4 }); }
 };
 const atEdge = c => { const M = mask(c), b = bbox(M); return b.x0 < 2 || b.y0 < 2 || b.x1 > M.W - 2 || b.y1 > M.H - 2; };
+function oneNote() {
+  const i = A.info; if (A.only || !i || !i.one) return ''; const k = A.cuts.bottom ? 'bottom' : 'top';
+  return (i.sure ? '' : '<p>只看到一件，我当成' + KN[k] + '了。不对的话，在下面点一下就改。</p>') + (i.both && !A.want ? '<p class="dim">' + (i.sure ? '只看到一件' + KN[k] + '。' : '') + '<button class="link" data-split>其实是上衣和裤子两件</button></p>' : '');
+}
 function levelNote() {
   if (A.only) return Tips.after(A.src, { shoe: true, edge: atEdge(A.cuts.shoe) }) + '<p class="dim">' + (Pose.now(A.pose).side ? '侧面拍的，会摆在脚边看颜色。' : '鞋头已经转向前，会接到裤脚下面。取的是拍得完整的那只，另一只是它左右翻过来的。') + '方向不对就转一下。</p><p><button class="btn" data-spin>转个方向</button></p>';
   const i = A.lev && A.lev.info, ks = i ? KINDS.filter(k => i[k] && i[k].tilt != null) : [], d = ks.length ? Math.round(Math.max(...ks.map(k => i[k].tilt))) : 0, bad = ks.some(k => i[k].turned), over = A.info && A.info.over > .03;
   if (A.flat) return '<p class="dim">现在是照片原来的样子。<br><button class="link" style="margin-left:-6px" data-flat="">自动校准</button></p>';
   return '<p class="dim">' + (d > 1 ? '照片歪了约 ' + d + ' 度，已经扶正，光线也调匀了。' : '角度基本是正的，光线调匀了。') + '<br><button class="link" style="margin-left:-6px" data-flat="1">用原来的样子</button></p>' + Tips.after(A.src, { over, turned: bad }) + '<p class="dim">这是快速抠的，先看配不配。回家可以在「衣柜」里精修。</p>';
 }
+/* 上衣、裤子认反了：只有这一件就直接换；还有另一件的，多半是一件被拆成两半，合起来重认 */
+function recall(k, to) {
+  if (k === to || !A.cuts[k]) return; A.split = false; A.want = A.want ? to : ''; A.names = {}; if (A.cuts[to] && !(A.hand && A.hand[k])) { A.want = to; A.solo = true; return analyse(A.was); }
+  A.cuts = Object.assign({}, A.cuts, { [to]: A.cuts[k] }); delete A.cuts[k]; if (A.hand && A.hand[k]) { A.hand[to] = true; delete A.hand[k]; } A.solo = true; A.lev = null; if (A.info) A.info.sure = true; A.pick = to; results();
+}
+const kindSeg = (k, at) => '<div class="seg two2" role="group" aria-label="这件是">' + ['top', 'bottom'].map(v => '<button ' + at + '="' + v + '" data-k="' + k + '" aria-pressed="' + (v === k) + '">' + KN[v] + '</button>').join('') + '</div>';
 async function results(keep) {
   const now = A; if (!now.flat && $('bt')) { $('bt').textContent = '正在扶正、调匀光线'; $('bp').removeAttribute('value'); } $('aNext').disabled = true; const C = await level(); $('aNext').disabled = false; if (A !== now) return;
   const P = place(C, A.cuts, A.only && Object.assign(Pose.now(A.pose), { one: false })), ks = KINDS.filter(k => P[k]); A.P = P; A.raw = A.raw || {};
@@ -311,9 +341,9 @@ function dye(cut, gain) {
 }
 function show() {
   const P = A.P, ks = KINDS.filter(k => P[k]), nw = A.mode === 'new', b = $('aBody'), o = A.pick === 'top' ? 'bottom' : 'top', refs = nw && P[o] ? S.items.filter(i => i.kind === o && i.status === 'home' && !i.demo) : [];
-  b.innerHTML = '<p class="big">找到了' + ks.map(k => KN[k]).join('、') + '</p>' + levelNote() + ks.map(k => { const p = P[k], c = (nw && k === A.pick ? p.shown : p.colors)[0], on = A.on[k];
+  b.innerHTML = '<p class="big">找到了' + ks.map(k => KN[k]).join('、') + '</p>' + oneNote() + levelNote() + ks.map(k => { const p = P[k], c = (nw && k === A.pick ? p.shown : p.colors)[0], on = A.on[k];
     return '<div class="got' + (on ? '' : ' off') + '"><div class="pv" data-pv="' + k + '"></div><div><input type="text" data-n="' + k + '" maxlength="16" aria-label="' + KN[k] + '的名字" value="' + esc(A.names[k] || auto(k, { colors: [c], an: p.an, T: p.T })) + '"><div class="r"><span class="sw" style="background:' + c + '"></span><button class="link" data-fix="' + k + '">修一下</button></div>' +
-      (p.part ? '<div class="dim">' + (k === 'top' ? '下摆' : '裤脚') + '没拍全，长短会不准</div>' : '') + '<label class="chk"><input type="checkbox" data-on="' + k + '"' + (on ? ' checked' : '') + '>' + (nw ? (k === A.pick ? '这件是新的' : '也录进衣柜') : '录这件') + '</label></div></div>'; }).join('') +
+      (k === 'shoe' ? '' : kindSeg(k, 'data-is')) + (p.part ? '<div class="dim">' + (k === 'top' ? '下摆' : '裤脚') + '没拍全，长短会不准</div>' : '') + '<label class="chk"><input type="checkbox" data-on="' + k + '"' + (on ? ' checked' : '') + '>' + (nw ? (k === A.pick ? '这件是新的' : '也录进衣柜') : '录这件') + '</label></div></div>'; }).join('') +
     (nw && ks.filter(k => k !== 'shoe').length > 1 ? '<h3>哪件是新的</h3><div class="cal">' + ks.map(k => '<button data-pick="' + k + '" aria-pressed="' + (k === A.pick) + '">' + KN[k] + '</button>').join('') + '</div>' : '') +
     (refs.length ? '<h3>身上这' + (o === 'top' ? '件上衣' : '条裤子') + '，家里录过吗？选了能校准颜色</h3><div class="cal"><button data-cal="" aria-pressed="' + !A.cal + '">没录过</button>' + refs.map(i => '<button data-cal="' + i.id + '" aria-pressed="' + (A.cal === i.id) + '"><span class="sw" style="background:' + i.colors[0] + '"></span>' + esc(i.name) + '</button>').join('') + '</div>' : '');
   ks.forEach(k => { const c = document.createElement('canvas'), s = nw && k === A.pick ? P[k].show : P[k].cut; c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); b.querySelector('[data-pv=' + k + ']').append(c); });
@@ -322,7 +352,7 @@ function show() {
 $('aBody').addEventListener('input', e => { if (e.target.dataset.n) A.names[e.target.dataset.n] = e.target.value.trim(); });
 $('aBody').addEventListener('change', e => { const k = e.target.dataset.on; if (!k) return; if (A.mode === 'new' && k === A.pick) { e.target.checked = true; return; } A.on[k] = e.target.checked; e.target.closest('.got').classList.toggle('off', !A.on[k]); });
 hit('aBody', b => {
-  if (meHit(b)) return; const d = b.dataset; if (d.f) return $(d.f).click(); if ('again' in d) return ask(); if ('only' in d) { A.only = !!d.only; return ask(); } if ('shoe' in d) { A.only = true; return analyse(A.was); } if ('spin' in d) { A.pose = Pose.next(A.pose); return results(true); } if ('flat' in d) { A.flat = !!d.flat; return results(true); } if (d.fix) return openFix(d.fix); if (d.hand) { A.cuts = A.cuts || {}; A.cuts[d.hand] = Seg.canvas(A.src.width, A.src.height); return openFix(d.hand, true); }
+  if (meHit(b)) return; const d = b.dataset; if (d.f) return $(d.f).click(); if ('again' in d) return ask(); if ('what' in d) { A.only = d.what === 'shoe'; A.want = A.only ? '' : d.what; return ask(); } if (d.is) return recall(d.k, d.is); if ('split' in d) { A.want = ''; A.solo = false; A.split = true; return analyse(A.was); } if ('shoe' in d) { A.only = true; A.want = ''; return analyse(A.was); } if ('spin' in d) { A.pose = Pose.next(A.pose); return results(true); } if ('flat' in d) { A.flat = !!d.flat; return results(true); } if (d.fix) return openFix(d.fix); if (d.hand) { A.cuts = A.cuts || {}; A.cuts[d.hand] = Seg.canvas(A.src.width, A.src.height); return openFix(d.hand, true); }
   if (d.pick) { if (d.pick !== A.pick) { A.on[A.pick] = false; A.pick = d.pick; A.on[A.pick] = true; A.cal = null; tint(); show(); } return; } if ('cal' in d) { A.cal = d.cal || null; tint(); show(); }
 });
 $('aNext').onclick = () => {
@@ -330,10 +360,10 @@ $('aNext').onclick = () => {
   const ks = KINDS.filter(k => A.P[k] && A.on[k]); if (!ks.length) return toast('先勾一件要录的'); if (S.demo) endDemo(); const ph = uid(), nw = A.mode === 'new', only = !!A.only; let first; if (!only) keepSrc(ph, A.src);
   ks.forEach(k => {
     const p = A.P[k], isNew = nw && k === A.pick, cut = isNew ? p.show : p.cut, colors = isNew ? p.shown : p.colors, url = cut.toDataURL('image/webp', .9), bin = atob(url.split(',')[1]), u8 = Uint8Array.from(bin, c => c.charCodeAt(0)), blob = new Blob([u8], { type: url.slice(5, url.indexOf(';')) });
-    const it = { id: uid() + k[0], kind: k, name: A.names[k] || auto(k, { colors, an: p.an, T: p.T }), colors, status: isNew ? 'new' : 'home', calibrated: !isNew || !!A.cal, outfits: [], w: p.w, h: p.h, T: p.T, an: p.an, photo: ph, at: Date.now() }; if (!only) Object.assign(it, { rough: true, src: '', T0: Object.assign({}, p.T), gain: isNew && A.cal ? A.gain : null, flat: !!A.flat, hand: !!(A.hand && A.hand[k]) });
+    const it = { id: uid() + k[0], kind: k, name: A.names[k] || auto(k, { colors, an: p.an, T: p.T }), colors, status: isNew ? 'new' : 'home', calibrated: !isNew || !!A.cal, outfits: [], w: p.w, h: p.h, T: p.T, an: p.an, photo: ph, at: Date.now() }; if (!only) Object.assign(it, { rough: true, src: '', T0: Object.assign({}, p.T), gain: isNew && A.cal ? A.gain : null, flat: !!A.flat, hand: !!(A.hand && A.hand[k]), solo: !!(A.solo || (A.info && A.info.one)) });
     const im = new Image(); im.src = url; S.pic[it.id] = { url, im }; S.items.push(it); saveItem(it, blob); if (isNew || !first) first = it;
   });
-  S.items.filter(i => i.photo === ph).forEach(i => { S.sel[i.kind] = i.id; }); S.vs = S.right = null; if (nw) { S.trying = first.id; S.lock = true; S.turned = 0; S.mode = 'all'; if (A.cal) { const c = byId(A.cal); S.sel[c.kind] = c.id; } else settle(); }
+  S.items.filter(i => i.photo === ph).forEach(i => { S.sel[i.kind] = i.id; }); S.vs = S.right = null; if (nw) { S.trying = first.id; S.turned = 0; S.mode = 'all'; if (A.cal) { const c = byId(A.cal); S.sel[c.kind] = c.id; } else settle(); }
   $('add').hidden = true; A = null; render(); if (!nw) toast('存好了');
 };
 
@@ -368,7 +398,7 @@ async function polish() {
     for (let n = 0; n < ph.length; n++) {
       const its = l.filter(i => i.photo === ph[n] && byId(i.id)), t = '第 ' + (n + 1) + ' 张，共 ' + ph.length + ' 张'; if (!its.length) continue; say(t); let src = S.src[ph[n]];
       if (!src) { const im = new Image(); im.src = blobUrl(its[0].src); try { await im.decode(); } catch (e) { me.miss.push(...its); continue; } src = Seg.canvas(im.naturalWidth, im.naturalHeight); src.getContext('2d').drawImage(im, 0, 0); }
-      const got = await Seg.find(src, { shoe: its.some(i => i.kind === 'shoe'), tell: (_, p) => { if (F !== me || !$('pt')) return; if (p < 1) { $('pt').textContent = '第一次要下载精修工具，以后就不用了'; $('pp').max = 1; $('pp').value = p; } else say(t); } }); if (F !== me) return;
+      const cl = its.filter(i => i.kind !== 'shoe'), got = await Seg.find(src, { shoe: its.some(i => i.kind === 'shoe'), want: cl.length === 1 ? cl[0].kind : '', solo: cl.length === 1 && cl[0].solo, split: cl.length > 1 || (cl[0] && cl[0].solo === false), tell: (_, p) => { if (F !== me || !$('pt')) return; if (p < 1) { $('pt').textContent = '第一次要下载精修工具，以后就不用了'; $('pp').max = 1; $('pp').value = p; } else say(t); } }); if (F !== me) return;
       const cuts = {}; for (const k in got) cuts[k] = got[k].cut; if (!Object.keys(cuts).length) { me.miss.push(...its); continue; }
       const lev = its[0].flat ? { cuts, plain: {} } : await Level.auto(src, cuts, { iron: 1 }), P = place(lev.cuts, cuts), raw = Object.keys(lev.plain).length ? place(Object.assign({}, lev.cuts, lev.plain), cuts) : {}; if (F !== me) return;
       its.forEach(it => {
@@ -389,18 +419,23 @@ hit('pBody', b => { const c = F && F.done[b.dataset.c]; if (!c) return; c.use = 
 $('pBody').onchange = e => { const i = e.target.dataset.iron, c = F && F.done[i]; if (!c) return; c.cut = e.target.checked ? c.iron : c.as; c.colors = colorsOf(c.cut); $('pBody').querySelector('[data-n="' + i + '"]').replaceChildren(c.cut); };
 const offFine = () => { F = null; $('fine').hidden = true; closet(); };
 $('pBack').onclick = $('pNo').onclick = offFine;
+function newPic(it, cut, then) {
+  const url = cut.toDataURL('image/webp', .9), bin = atob(url.split(',')[1]), blob = new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: url.slice(5, url.indexOf(';')) }), im = new Image(); im.src = url; S.pic[it.id] = { url, im }; let id = '';
+  push(async () => { if (!byId(it.id)) return; if (!id) id = (await Store.assets.upload(blob)).id; const old = it.asset; it.asset = id; await Store.db.doc('items/' + it.id).set(row(it)); if (old && old !== id) { try { await Store.assets.delete(old); } catch (e) { /* 旧图已经不在了 */ } } if (then) await then(); });
+}
 $('pYes').onclick = () => {
   const used = F.done.filter(c => byId(c.it.id)), n = used.filter(c => c.use).length;
   used.forEach(({ it, cut, w, h, an, colors, T, use }) => {
-    const from = it.src, ph = it.photo; ['rough', 'src', 'T0', 'gain', 'flat', 'hand'].forEach(k => delete it[k]);
+    const from = it.src, ph = it.photo; ['rough', 'src', 'T0', 'gain', 'flat', 'hand', 'solo'].forEach(k => delete it[k]);
     if (!use) { saveItem(it); push(() => dropSrc(from, ph)); return; }
-    const url = cut.toDataURL('image/webp', .9), bin = atob(url.split(',')[1]), blob = new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: url.slice(5, url.indexOf(';')) }), im = new Image(); im.src = url; Object.assign(it, { w, h, an, colors, T }); S.pic[it.id] = { url, im }; let id = '';
-    push(async () => { if (!byId(it.id)) return; if (!id) id = (await Store.assets.upload(blob)).id; const old = it.asset; it.asset = id; await Store.db.doc('items/' + it.id).set(row(it)); if (old && old !== id) { try { await Store.assets.delete(old); } catch (e) { /* 旧图已经不在了 */ } } await dropSrc(from, ph); });
+    Object.assign(it, { w, h, an, colors, T }); newPic(it, cut, () => dropSrc(from, ph));
   });
   fresh(); wallSig = ''; offFine(); render(); toast(n ? n + ' 件换成精修的了' : '都留着原来的');
 };
 
 /* ───── 打开 ───── */
+/* 不在 Claude 里打开时，把程序存一份在手机里，商场没信号也打得开（sw.js） */
+const keepOffline = () => { if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => { /* 存不了就照旧要信号 */ }); };
 async function boot() {
   render(); const use = window.claude && window.claude.use, away = !use && Local, lim = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
   if (use || away) {
@@ -410,7 +445,7 @@ async function boot() {
       if (db && as) { const [s, me] = await Promise.all([lim(db.collection('items').get(), 15000), lim(db.collection('me').get().catch(() => null), 15000)]); if (!s) throw new Error('slow'); if (me) loadMe(me.docs); Store.db = db; Store.assets = as; const have = new Set(S.items.map(i => i.id)); s.docs.forEach(d => { const v = JSON.parse(JSON.stringify(d.data())); if (v && v.id && v.kind && !have.has(v.id)) S.items.push(v); }); S.items.sort((a, b) => (a.at || 0) - (b.at || 0)); }
     } catch (e) { Store.local = null; msg = away ? '这个浏览器不让存东西（无痕模式？），录的衣服关掉就没了' : '衣柜没打开，刷新一下再试'; }
   }
-  booting = false; const nw = S.items.filter(i => i.status === 'new').pop(); if (nw && !S.trying) { S.trying = nw.id; S.sel[nw.kind] = nw.id; } settle(); render(); drain(); setTimeout(() => Seg.warm(), 1200);
+  booting = false; const nw = S.items.filter(i => i.status === 'new').pop(); if (nw && !S.trying) { S.trying = nw.id; S.sel[nw.kind] = nw.id; } settle(); render(); drain(); setTimeout(() => Seg.warm(), 1200); if (away) keepOffline();
   const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap'; document.head.append(f);
 }
 
@@ -419,6 +454,8 @@ const byId = id => S.items.find(i => i.id === id), tryItem = () => S.trying && b
 const ring = k => { const t = tryItem(); return (t && t.kind === k ? [t] : []).concat(homes(k)); }, isNew = it => !!it && it === tryItem();
 const cur = k => { const l = ring(k); return l.find(i => i.id === S.sel[k]) || l[0] || null; }, outfit = o => Object.assign({ top: cur('top'), bottom: cur('bottom'), shoe: cur('shoe') }, o);
 const key = o => KINDS.map(k => o[k] ? o[k].id : '').join('|'), valid = t => (t.outfits || []).filter(s => s.split('|').every(id => !id || byId(id))), unpack = s => { const o = {}; s.split('|').forEach((id, i) => { o[KINDS[i]] = id ? byId(id) : null; }); return o; };
+/* 新衣服在身上就是锁着的，拨走了就是解开了 */
+const isLocked = k => { const t = tryItem(); return !!t && t.kind === k && cur(k) === t; };
 const UNIT = { top: '件', bottom: '条', shoe: '双' }, other = k => k === 'bottom' ? 'top' : 'bottom', hemY = t => t.T.y + t.an.hem * t.T.s;
 
 /* 图片按需载入。small 是给小图用的缩小版 */
@@ -501,8 +538,13 @@ function settle() { const o = outfit(), bad = o.top && o.bottom && check(o), b =
 const owner = o => { const t = tryItem(); return !o.top || !o.bottom ? null : !t ? o.top : KINDS.some(k => o[k] === t) ? t : null; };
 const atHome = s => s.split('|').every(id => !id || byId(id).status === 'home');
 function kept() { const t = tryItem(); if (t) return valid(t); const all = new Set(); S.items.forEach(i => { if (i.status === 'home') valid(i).filter(atHome).forEach(x => all.add(x)); }); return [...all]; }
-function keepBtn(b) { const o = outfit(), it = owner(o); b.hidden = !it; if (!it) return; const on = kept().includes(key(o)); b.textContent = on ? '已记下' : '这套行'; b.setAttribute('aria-pressed', on); }
+const away = () => { const t = tryItem(); return !!t && cur(t.kind) !== t; };
+function keepBtn(b) {
+  const o = outfit(), it = owner(o), gone = away() && !!o.top && !!o.bottom; b.hidden = !it && !gone; b.classList.toggle('back', gone); if (gone) { b.innerHTML = '换回<br>新的'; b.setAttribute('aria-pressed', false); return; } if (!it) return; const on = kept().includes(key(o)); b.textContent = on ? '已记下' : '这套行'; b.setAttribute('aria-pressed', on);
+}
+function back() { const t = tryItem(); buzz(14); if (S.mode === 'spin') return turnTo(t.kind, t); S.sel[t.kind] = t.id; render(); }
 function keep(btn) {
+  if (away()) return back();
   const o = outfit(), it = owner(o), k = key(o), on = kept().includes(k), m = nowMe('head'); if (!it) return;
   S.items.forEach(i => { const at = (i.outfits || []).indexOf(k); if (i !== it && at >= 0 && on) { i.outfits.splice(at, 1); saveItem(i); } }); const at = (it.outfits = it.outfits || []).indexOf(k); it.wore = (Array.isArray(it.wore) ? it.wore : []).filter(x => x.k !== k); if (at >= 0) it.outfits.splice(at, 1); if (!on) { it.outfits.push(k); it.wore.push({ k, at: Date.now(), me: m ? m.id : '' }); }
   S.turned++; buzz(14); saveItem(it); render(); if (!on) { Ticket.print(btn, k); render(); } else toast('拿掉了');
@@ -517,28 +559,37 @@ function roller(el, what, go) {
   const one = n => { spin(y + n * TOOTH); buzz(6); go(n); }; el.name = t => { a.setAttribute('aria-label', '上一' + t); b.setAttribute('aria-label', '下一' + t); }; el.name(what);
   /* 键盘和读屏走 click，手指走下面的拨动，免得一下算两次 */
   el.onclick = e => { const q = e.target.closest('button'); if (q && !e.detail) one(q === a ? -1 : 1); };
-  el.onpointerdown = e => { if (e.button) return; d = { id: e.pointerId, p: pt(e), y, n: 0 }; try { el.setPointerCapture(e.pointerId); } catch (x) { /* 模拟的手指抓不住 */ } };
-  el.onpointermove = e => { if (!d || d.id !== e.pointerId) return; const m = pt(e) - d.p; if (Math.abs(m) > 5) el.classList.add('on'); spin(d.y + m); const n = Math.trunc(m / NOTCH); if (n !== d.n) { const s = n > d.n ? 1 : -1; d.n = n; buzz(6); go(s); } };
-  el.onpointerup = el.onpointercancel = e => { if (!d || d.id !== e.pointerId) return; const m = pt(e) - d.p, was = d; d = null; el.classList.remove('on'); if (e.type === 'pointerup' && Math.abs(m) <= 5) { const r = el.getBoundingClientRect(); y = was.y; return one((flat ? e.clientX - r.left < r.width / 2 : e.clientY - r.top < r.height / 2) ? -1 : 1); } spin(was.y + Math.round(m / TOOTH) * TOOTH); };
+  el.onpointerdown = e => { if (e.button) return; d = { id: e.pointerId, p: pt(e), y, n: 0, hard: el.hard || 0 }; try { el.setPointerCapture(e.pointerId); } catch (x) { /* 模拟的手指抓不住 */ } };
+  const pull = raw => Math.sign(raw) * Math.max(0, Math.abs(raw) - d.hard);
+  el.onpointermove = e => { if (!d || d.id !== e.pointerId) return; const m = pull(pt(e) - d.p); if (Math.abs(m) > 5) el.classList.add('on'); spin(d.y + m); const n = Math.trunc(m / NOTCH); if (n !== d.n) { const s = n > d.n ? 1 : -1; d.n = n; buzz(6); go(s); } };
+  el.onpointerup = el.onpointercancel = e => { if (!d || d.id !== e.pointerId) return; const raw = pt(e) - d.p, m = pull(raw), was = d; d = null; el.classList.remove('on'); if (e.type === 'pointerup' && Math.abs(raw) <= 5) { const r = el.getBoundingClientRect(); y = was.y; return one((flat ? e.clientX - r.left < r.width / 2 : e.clientY - r.top < r.height / 2) ? -1 : 1); } spin(was.y + Math.round(m / TOOTH) * TOOTH); };
 }
 const dials = {};
 function dial(id, k) {
-  const el = $(id); el.hidden = !k; if (!k) return; const w = dials[id] || (dials[id] = (() => { el.innerHTML = '<div class="wheel" role="group"></div><p><span></span><b></b></p>'; const o = { k, el: el.firstElementChild }; roller(o.el, '', n => step(o.k, n)); return o; })()); w.k = k; w.el.name(UNIT[k] + KN[k]); w.el.setAttribute('aria-label', '换' + KN[k]);
-  const it = cur(k); el.querySelector('span').innerHTML = '<em>拨一下</em>换' + KN[k]; el.querySelector('b').textContent = it ? it.name : '';
+  const el = $(id); el.hidden = !k; if (!k) return; const w = dials[id] || (dials[id] = (() => { el.innerHTML = '<div class="wheel" role="group"></div><p><span></span><b></b></p>'; const o = { k, el: el.firstElementChild }; roller(o.el, '', n => step(o.k, n)); return o; })()); w.k = k; w.el.name(UNIT[k] + KN[k]);
+  const it = cur(k), held = isLocked(k); w.el.classList.toggle('held', held); w.el.hard = held ? 14 : 0; w.el.setAttribute('aria-label', held ? '新的' + KN[k] + '，锁着，拨一下就解开' : '换' + KN[k]); el.querySelector('span').innerHTML = held ? '<i class="new">新</i>锁着' : '<em>拨一下</em>换' + KN[k]; el.querySelector('b').textContent = it ? it.name : '';
 }
 /* 大数字：配得上几条，一共几条 */
-function count(good, all, bad, u, what) { const n = String(good).length + String(all).length; $('count').className = 'mod' + (n > 4 ? ' d3' : n > 2 ? ' d2' : ''); $('count').innerHTML = '<span class="num">' + good + '</span><span class="num">/' + all + '</span><p>' + u + what + '<br>' + (bad ? bad + ' ' + u + '别扭' : '没有别扭的') + '</p>'; }
-function lever(el, k) { el.innerHTML = '<span>' + (k ? KN[k] : '新的') + '<br>' + (S.lock ? '锁住' : '能换') + '</span>'; el.setAttribute('aria-pressed', S.lock); el.setAttribute('aria-label', S.lock ? '新的已锁住' : '锁住新的'); }
-$('lev').onclick = () => { S.lock = !S.lock; buzz(8); const t = tryItem(); if (S.lock && t) S.sel[t.kind] = t.id; render(); };
+function count(good, all, bad, u, what, g) { const n = String(good).length + String(all).length; $('count').className = 'mod' + (n > 4 ? ' d3' : n > 2 ? ' d2' : ''); $('count').innerHTML = '<span class="num">' + good + '</span><span class="num">/' + all + '</span><p>' + u + what + '<span>' + (bad ? bad + ' ' + u + '别扭' : '没有别扭的') + '</span></p>' + (g ? '<p class="gain"><span>比' + esc(g.old.name) + '</span><b>多配 <span class="num">' + g.n + '</span> ' + g.u + '</b></p>' : ''); }
+/* 新衣服比家里颜色最像的那件多配上几样，和对半比同一个算法。没有多的，或者没得比，就不出现 */
+const nearTo = it => homes(it.kind).filter(i => i !== it).sort((a, b) => dE(L(a.colors[0]), L(it.colors[0])) - dE(L(b.colors[0]), L(it.colors[0])));
+function extra(t) {
+  const old = nearTo(t)[0]; if (!old) return null; const k = other(t.kind), shoe = t.kind === 'shoe', sets = shoe ? homes('top').flatMap(top => homes('bottom').map(bottom => ({ top, bottom }))) : homes(k).map(i => ({ [k]: i, shoe: cur('shoe') }));
+  const fits = (s, it) => !check(Object.assign({}, s, { [t.kind]: it })), n = sets.filter(s => fits(s, t) && !fits(s, old)).length; return n ? { old, n, u: shoe ? '套' : UNIT[k] } : null;
+}
+/* 左边的刻度：试新衣服时一格是一件，红指针跟着滚轮走 */
+function needle(t) {
+  const b = $('booth'), p = $('ptr'), k = !t ? '' : t.kind === 'shoe' ? S.dk : other(t.kind), l = k ? ring(k) : [], n = l.length - 1, on = n > 0; p.hidden = !on; b.classList.toggle('dial', on); if (!on) return;
+  const pad = narrow() ? 12 : 20, H = b.clientHeight - pad * 2 - 1, few = H / n >= 6, gap = few ? Math.floor(H / n) : H / n, set = (a, v) => b.style.setProperty(a, v + 'px'); set('--gap', few ? gap : 11); set('--sub', few ? gap / Math.max(1, Math.min(5, Math.floor(gap / 9))) : 11); set('--len', gap * n + 1); set('--st', pad + Math.floor((H - gap * n) / 2)); p.style.transform = 'translateY(' + gap * l.indexOf(cur(k)) + 'px)';
+}
 
 /* ───── 看全部 ───── */
-const lockedNow = k => isLocked(k) && cur(k) === tryItem();
-function step(k, n) { const l = ring(k); if (l.length < 2) return toast(KN[k] + '只录了一' + UNIT[k]); S.sel[k] = l[(l.indexOf(cur(k)) + n + l.length) % l.length].id; S.turned++; seenHint(); render(); }
-const booth = Booth($('allFig'), { head: () => headOn() ? 46 : 28, foot: 10, alive: () => S.mode === 'all' && !$('all').hidden, locked: lockedNow, tap: (k, n) => n ? step(k, n) : toast('正在试这件，点别的换') });
+function step(k, n) { const l = ring(k); if (l.length < 2) return toast(KN[k] + '只录了一' + UNIT[k]); S.sel[k] = l[(l.indexOf(cur(k)) + n + l.length) % l.length].id; S.dk = k; S.turned++; seenHint(); render(); }
+const booth = Booth($('allFig'), { head: () => headOn() ? 46 : 28, foot: 10, alive: () => S.mode === 'all' && !$('all').hidden, locked: isLocked, tap: (k, n) => n ? step(k, n) : toast('正在试这件，拨滚轮能换') });
 /* 第一次告诉他衣服可以直接点，换过一次就不再说 */
 let hinted = (() => { try { return localStorage.getItem('closet-tapped') === '1'; } catch (e) { return false; } })();
 function seenHint() { if (hinted) return; hinted = true; $('tapHint').hidden = true; try { localStorage.setItem('closet-tapped', '1'); } catch (e) { /* 存不了就下次再说一遍 */ } }
-$('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; if (lockedNow(k)) { booth.sway(k); toast('正在试这件，点别的换'); } else step(k, 1); };
+$('tags').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; if (isLocked(k)) { booth.sway(k); toast('正在试这件，拨滚轮能换'); } else step(k, 1); };
 let wallSig = '', wallRun = 0, wallAt = '';
 function toCell() {
   const c = $('wall').querySelector('[aria-pressed=true]'); if (!c) return; const r = c.getBoundingClientRect(), how = calm ? 'auto' : 'smooth', a = $('allSide'), v = a.getBoundingClientRect(), top = v.top + $('allTop').offsetHeight, b = $('wallBox'), h = b.getBoundingClientRect();
@@ -546,11 +597,11 @@ function toCell() {
 }
 function viewAll() {
   const t = tryItem(), or = l => l.length ? l : [null], rows = or(ring('top')), cols = or(ring('bottom')), shoe = cur('shoe'), o = outfit(), full = ring('top').length && ring('bottom').length;
-  let h, bad = 0, n = 0;
+  let h, bad = 0, n = 0; const g = t && full ? extra(t) : null;
   if (!full) h = t && homes(other(t.kind)).length === 0 && t.kind !== 'shoe' ? t.name + '\u200b还没得配，\u200b先录一' + UNIT[other(t.kind)] + '家里的' + KN[other(t.kind)] : '再录一' + (ring('top').length ? '条裤子' : '件上衣') + '，\u200b就能开始配';
-  else if (t && t.kind !== 'shoe') { const k = other(t.kind); homes(k).forEach(i => { n++; if (check(Object.assign({}, o, { [t.kind]: t, [k]: i }))) bad++; }); count(n - bad, n, bad, UNIT[k], '配得上'); h = '配家里 ' + n + ' ' + UNIT[k] + KN[k] + '，\u200b' + (bad ? bad + ' ' + UNIT[k] + '别扭' : '没有别扭的'); }
-  else { rows.forEach(a => cols.forEach(b => { n++; if (check({ top: a, bottom: b, shoe: t || shoe })) bad++; })); count(n - bad, n, bad, '套', '配得上'); h = (t ? '配家里 ' : '家里能配 ') + n + ' 套，\u200b' + (bad ? bad + ' 套别扭' : '没有别扭的'); }
-  $('allH').textContent = h; $('allP').hidden = !full; const raw = t && !t.calibrated; $('allP').className = raw ? 'raw' : ''; $('allP').textContent = raw ? '新衣服的颜色没校准，灯光偏色时别太当真。' : '点一身看大图，划了一道的是颜色别扭的。'; $('allSide').hidden = !full; $('all').classList.toggle('part', !full); $('more').hidden = full; const duo = full && !(t && t.kind !== 'shoe'); dial('rollA', !full ? null : duo ? 'top' : other(t.kind)); dial('rollB', duo ? 'bottom' : null); $('levBox').hidden = !full || duo; if (full && !duo) lever($('lev'), t.kind); $('keys').className = t ? 'key' : 'key home';
+  else if (t && t.kind !== 'shoe') { const k = other(t.kind); homes(k).forEach(i => { n++; if (check(Object.assign({}, o, { [t.kind]: t, [k]: i }))) bad++; }); count(n - bad, n, bad, UNIT[k], '配得上', g); h = '配家里 ' + n + ' ' + UNIT[k] + KN[k] + '，\u200b' + (bad ? bad + ' ' + UNIT[k] + '别扭' : '没有别扭的'); }
+  else { rows.forEach(a => cols.forEach(b => { n++; if (check({ top: a, bottom: b, shoe: t || shoe })) bad++; })); count(n - bad, n, bad, '套', '配得上', g); h = (t ? '配家里 ' : '家里能配 ') + n + ' 套，\u200b' + (bad ? bad + ' 套别扭' : '没有别扭的'); }
+  $('allH').textContent = h + (g ? '，比' + g.old.name + '多配 ' + g.n + ' ' + g.u : ''); $('allP').hidden = !full; const raw = t && !t.calibrated; $('allP').className = raw ? 'raw' : ''; $('allP').textContent = raw ? '新衣服的颜色没校准，灯光偏色时别太当真。' : '点一身看大图，划了一道的是颜色别扭的。'; $('allSide').hidden = !full; $('all').classList.toggle('part', !full); $('more').hidden = full; dial('rollA', full ? 'top' : null); dial('rollB', full ? 'bottom' : null); needle(full ? t : null); $('keys').className = t ? 'key' : 'key home';
   const small = narrow(), wall = $('wall'), box = $('main'), MIN = small ? 40 : 52, room = small ? innerWidth : Math.min(620, box.clientWidth * .5), byH = small ? 1e4 : ((box.clientHeight - 110) / Math.min(rows.length, 5) - 50) * BW / CH * cols.length, gap = 0, W = Math.min(room, Math.max(cols.length * MIN, byH, small ? 0 : Math.min(cols.length, 4) * 84), cols.length * (small ? Math.max(MIN, ($('allSide').clientHeight - 103) * BW / CH) : 116)), cw = Math.max(MIN, (W - gap * (cols.length - 1)) / cols.length), res = rows.length * cols.length > 150 ? Math.min(2, dpr()) : dpr(), cell = small ? Math.max(cw, 46, Math.min(104, room / cols.length)) : cw + 8;
   $('allSide').style.width = small ? '' : Math.max(Math.min(cell * cols.length, room), 360) + 'px';
   booth.show(o); later([o.top, o.bottom, o.shoe, ...withMe()]); $('tapHint').hidden = hinted || !full; $('tags').innerHTML = KINDS.filter(k => o[k]).map(k => '<button data-k="' + k + '" class="t-' + k + '" title="换一' + UNIT[k] + '">' + (isNew(o[k]) ? '<i class="new">新</i>' : '') + esc(o[k].name) + '</button>').join(''); lenses('allLens', o);
@@ -580,7 +631,7 @@ $('more').onclick = () => openAdd('home');
 /* ───── 转着配：上衣挂在一圈圆杆上，裤子站在一个转台上 ───── */
 const PT = -741, PB = 1817, RAD = Math.PI / 180, STEP = { top: 17 * RAD, bottom: 10.5 * RAD }, SX = 40, SW = 440, pos = { top: 0, bottom: 0 }, sprites = new Map();
 let anims = {}, raf = 0, drag = null, spriteAt = 0, moving = false;
-const at = k => { const l = ring(k), n = l.length; return n ? l[((Math.round(pos[k]) % n) + n) % n] : null; }, isLocked = k => { const t = tryItem(); return !!t && S.lock && t.kind === k; };
+const at = k => { const l = ring(k), n = l.length; return n ? l[((Math.round(pos[k]) % n) + n) % n] : null; };
 function sprite(name, k, items, paint) {
   if (spriteAt !== k) { sprites.clear(); spriteAt = k; } let c = sprites.get(name); if (c) { sprites.delete(name); sprites.set(name, c); return c; }
   const v = Seg.canvas(SW * k, VH * k), g = pen(v); g.setTransform(k, 0, 0, k, -SX * k, 0); paint(g); c = { c: v, x: SX, y: 0, w: SW, h: VH }; if (items.every(i => !i || source(i))) sprites.set(name, c); else later(items); if (sprites.size > 16) sprites.delete(sprites.keys().next().value); return c;
@@ -596,7 +647,7 @@ function wheel() {
   [[4.8, '#84938b'], [1.6, '#f7faf7']].forEach(([w, c], i) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(260, PT, 11 - PT - i, 0, 7); g.stroke(); });
   const place = (kind, d, c, clip, fade, under) => { g.save(); base(); const p = kind === 'top' ? PT : PB; g.translate(260, p); g.rotate((kind === 'top' ? -1 : 1) * d * STEP[kind]); g.translate(-260, -p); if (clip) waist(g, clip); g.globalAlpha = fade; if (kind === 'top') { g.globalAlpha = fade * (headOn() ? Math.min(1, Math.max(0, Math.abs(d) * 2.4 - .2)) : 1); g.strokeStyle = '#74847b'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(260, 12); g.lineTo(260, 56); g.moveTo(232, 76); g.lineTo(260, 54); g.lineTo(288, 76); g.stroke(); g.globalAlpha = fade; } const w = swing[kind].x; if (under) { const h = shade(c, k); g.drawImage(h.c, h.x + w * .4, h.y, h.w, h.h); } else if (w) cloth(g, c, k, ...(kind === 'top' ? [90, 520] : [380, 820]), n => w * Math.pow(n, 1.5)); else g.drawImage(c.c, SX, 0, SW, VH); g.restore(); };
   const lay = kind => { const l = ring(kind), n = l.length, lim = Math.min(n / 2 + .01, a.w / a.s / 520 + 1.2); return l.map((it, i) => { let d = ((i - pos[kind]) % n + n) % n; if (d > n / 2) d -= n; return { it, d }; }).filter(x => Math.abs(x.d) <= lim).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)); };
-  const sid = shoe ? shoe.id : '', legs = x => { const up = lift(T, x.it); return sprite([x.it.id, sid, Math.round(up)].join(), k, [x.it, shoe], q => drawLegs(q, x.it, shoe, up)); }, coat = x => sprite(x.it.id, k, [x.it], q => drawTop(q, x.it, k)), show = (kind, d) => isLocked(kind) && Math.abs(d) > .5 ? .2 : Math.max(.42, 1 - Math.abs(d) * .58);
+  const sid = shoe ? shoe.id : '', legs = x => { const up = lift(T, x.it); return sprite([x.it.id, sid, Math.round(up)].join(), k, [x.it, shoe], q => drawLegs(q, x.it, shoe, up)); }, coat = x => sprite(x.it.id, k, [x.it], q => drawTop(q, x.it, k)), tr = tryItem(), show = (kind, d) => { const see = Math.max(.42, 1 - Math.abs(d) * .58); if (!tr || tr.kind !== kind || Math.abs(d) <= .5) return see; const l = ring(kind), n = l.length, q = (((pos[kind] - l.indexOf(tr)) % n) + n) % n, held = Math.max(0, 1 - Math.min(q, n - q) * 2.5); return see + (.2 - see) * held; };
   const U = lay('top'), D = lay('bottom'); U.slice(0, -1).forEach(x => place('top', x.d, coat(x), null, show('top', x.d))); D.slice(0, -1).forEach(x => place('bottom', x.d, legs(x), null, show('bottom', x.d)));
   /* 正中间这一身才有影子，先把影子铺在后面 */ if (D.length) place('bottom', D[D.length - 1].d, legs(D[D.length - 1]), T, 1, true); if (U.length) place('top', U[U.length - 1].d, coat(U[U.length - 1]), null, 1, true); base(); if (D.length) { const b = D[D.length - 1]; place('bottom', b.d, legs(b), T, 1); } else ghost(g, 'bottom', a.s); base();
   /* 头不跟着转：换上衣时，领口中间在前后两件之间慢慢过渡 */
@@ -604,8 +655,9 @@ function wheel() {
   if (U.length) { const u = U[U.length - 1]; place('top', u.d, coat(u), null, 1); } else ghost(g, 'top', a.s);
   base(); drawLook(g, { top: T }, k, nx);
 }
+const spinHead = () => { const t = tryItem(); $('spinH').textContent = S.fit ? '对准' + KN[S.fit] + '的大小' : t && t.kind !== 'shoe' && isLocked(t.kind) ? '新的锁着，\u200b一拨就解开' : '上衣和裤子\u200b都能转'; };
 function names() { $('names').textContent = S.fit ? (matchMedia('(pointer: coarse)').matches ? '一指挪动，两指缩放' : '拖动挪位置，滚轮缩放') : [at('top'), at('bottom'), cur('shoe')].filter(Boolean).map(i => i.name).join('，'); }
-function label() { ['top', 'bottom'].forEach(k => { const i = at(k); if (i) S.sel[k] = i.id; }); names(); if (S.fit) $('spinSlip').replaceChildren(); else slip($('spinSlip'), outfit(), turnTo); if (S.fit) $('spinLens').hidden = true; else lenses('spinLens', outfit()); keepBtn($('keepB')); if (S.fit) $('keepB').hidden = true; }
+function label() { ['top', 'bottom'].forEach(k => { const i = at(k); if (i) S.sel[k] = i.id; }); names(); spinHead(); if (S.fit) $('spinSlip').replaceChildren(); else slip($('spinSlip'), outfit(), turnTo); if (S.fit) $('spinLens').hidden = true; else lenses('spinLens', outfit()); keepBtn($('keepB')); if (S.fit) $('keepB').hidden = true; }
 function tick(now) {
   raf = 0; for (const k in anims) { const a = anims[k], p = Math.min(1, (now - a.t0) / a.ms); pos[k] = a.from + (a.to - a.from) * (1 - Math.pow(1 - p, a.pow)); if (p === 1) { const n = ring(k).length || 1; pos[k] = ((a.to % n) + n) % n; delete anims[k]; S.turned++; } }
   if (S.mode !== 'spin') { anims = {}; return; } const on = sway(now); wheel(); const move = drag || Object.keys(anims).length; if (move) { moving = true; names(); $('spinSlip').replaceChildren(); } else if (moving) { moving = false; label(); } if (move || on) raf = requestAnimationFrame(tick);
@@ -613,14 +665,13 @@ function tick(now) {
 const run = () => { if (!raf) { swingAt = performance.now(); raf = requestAnimationFrame(tick); } };
 function move(k, to, ms, pow) { anims[k] = { from: pos[k], to, t0: performance.now(), ms: calm ? 1 : ms || 320, pow: pow || 3 }; run(); }
 function turnTo(k, it) { if (k === 'shoe') return pickShoe(it); const n = ring(k).length; let d = ring(k).indexOf(it) - pos[k]; d = ((d % n) + n) % n; if (d > n / 2) d -= n; move(k, Math.round(pos[k] + d), 420); }
-function shake() { toast('新衣服锁住了，转别的'); $('lock').animate([{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: calm ? 0 : 220 }); }
 const spot = e => { const r = $('spinC').getBoundingClientRect(), s = Math.min((r.height - 46) / BH, r.width / BW); return { s, x: (e.clientX - r.left - r.width / 2) / s + 260, y: (e.clientY - r.top - (r.height - BH * s) / 2 - 9) / s + BY }; };
 const wh = $('wheel'), pts = new Map(); let pin = 0;
 const fitItem = () => S.fit === 'me' ? headOn() : cur(S.fit), scaleFit = (z, x, y) => { const T = fitItem().T; z = Math.min(5, Math.max(.05, T.s * z)) / T.s; T.x = x + (T.x - x) * z; T.y = y + (T.y - y) * z; T.s *= z; };
 wh.addEventListener('pointerdown', e => {
   if (e.target.closest('button')) return; const p = spot(e);
   if (S.fit) { wh.setPointerCapture(e.pointerId); pts.set(e.pointerId, p); if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = Math.hypot(a.x - b.x, a.y - b.y); } return; }
-  const T = at('top'), k = p.y < (T ? Math.min(600, hemY(T)) : 340) ? 'top' : 'bottom'; if (isLocked(k)) return shake(); if (ring(k).length < 2) return toast(ring(k).length ? KN[k] + '只录了一' + UNIT[k] : '还没录' + KN[k]);
+  const T = at('top'), k = p.y < (T ? Math.min(600, hemY(T)) : 340) ? 'top' : 'bottom'; if (ring(k).length < 2) return toast(ring(k).length ? KN[k] + '只录了一' + UNIT[k] : '还没录' + KN[k]);
   delete anims[k]; drag = { k, x: e.clientX, p: pos[k], unit: 268 * p.s, v: 0, lx: e.clientX, lt: e.timeStamp }; wh.setPointerCapture(e.pointerId); wh.classList.add('on'); run();
 });
 wh.addEventListener('pointermove', e => {
@@ -637,12 +688,11 @@ const drop = e => {
 };
 wh.addEventListener('pointerup', drop); wh.addEventListener('pointercancel', drop);
 wh.addEventListener('wheel', e => { if (!S.fit) return; e.preventDefault(); const p = spot(e); scaleFit(Math.exp(-e.deltaY * .0012), p.x, p.y); wheel(); }, { passive: false });
-wh.addEventListener('keydown', e => { const m = { ArrowLeft: ['bottom', -1], ArrowRight: ['bottom', 1], ArrowUp: ['top', -1], ArrowDown: ['top', 1] }[e.key]; if (!m || S.fit) return; e.preventDefault(); if (isLocked(m[0])) return shake(); if (ring(m[0]).length > 1) move(m[0], Math.round(pos[m[0]]) + m[1]); });
+wh.addEventListener('keydown', e => { const m = { ArrowLeft: ['bottom', -1], ArrowRight: ['bottom', 1], ArrowUp: ['top', -1], ArrowDown: ['top', 1] }[e.key]; if (!m || S.fit) return; e.preventDefault(); if (ring(m[0]).length > 1) move(m[0], Math.round(pos[m[0]]) + m[1]); });
 $('rand').onclick = () => {
   const any = l => l[Math.floor(Math.random() * l.length)] || null, was = key(outfit()); let o; for (let i = 0; i < 40; i++) { o = {}; KINDS.forEach(k => { o[k] = isLocked(k) ? tryItem() : any(ring(k)); }); if (!(o.top && o.bottom && check(o)) && key(o) !== was) break; }
   if (o.shoe) { S.sel.shoe = o.shoe.id; strip($('spinShoes'), ring('shoe'), o.shoe, pickShoe); } ['top', 'bottom'].forEach((k, i) => { const n = ring(k).length; if (isLocked(k) || n < 2) return; const now = Math.round(pos[k]), d = ((ring(k).indexOf(o[k]) - now) % n + n) % n; move(k, now + d + n * (n > 9 ? 1 : 2), 1500 + i * 350, 4); }); run();
 };
-$('lock').onclick = () => { S.lock = !S.lock; const t = tryItem(); if (S.lock && t) turnTo(t.kind, t); render(); };
 $('fit').onclick = () => { S.fit = ['bottom', 'top', 'shoe'].find(k => cur(k) && !isNew(cur(k))) || 'top'; const t = tryItem(); if (t) S.fit = t.kind; anims = {}; render(); };
 $('fitKind').onclick = e => { const b = e.target.closest('button'); if (b && (b.dataset.v === 'me' ? headOn() : cur(b.dataset.v))) { S.fit = b.dataset.v; render(); } };
 const mid = () => { const it = fitItem(); return [it.T.x + it.w * it.T.s / 2, it.T.y + it.h * it.T.s * .3]; }, nudge = z => { scaleFit(z, ...mid()); wheel(); };
@@ -650,8 +700,8 @@ $('fplus').onclick = () => nudge(1.04); $('fminus').onclick = () => nudge(1 / 1.
 $('fitok').onclick = () => { endFit(); render(); };
 function endFit() { if (!S.fit) return; KINDS.forEach(k => { const it = cur(k); if (it) saveItem(it); }); if (headOn()) saveMe(headOn()); S.fit = null; pts.clear(); fresh(); wallSig = ''; }
 function viewSpin() {
-  const t = tryItem(), free = !Object.keys(anims).length && !drag; if (free) ['top', 'bottom'].forEach(k => { pos[k] = Math.max(0, ring(k).indexOf(cur(k))); swing[k].p = pos[k]; });
-  $('spinH').textContent = S.fit ? '对准' + KN[S.fit] + '的大小' : t && S.lock ? '新衣服锁住，\u200b转家里的' : '上衣和裤子\u200b都能转'; $('lock').hidden = !t || !!S.fit; lever($('lock'));
+  const free = !Object.keys(anims).length && !drag; if (free) ['top', 'bottom'].forEach(k => { pos[k] = Math.max(0, ring(k).indexOf(cur(k))); swing[k].p = pos[k]; });
+  spinHead();
   $('fit').hidden = !!S.fit; $('dockRow').hidden = !!S.fit; $('rand').hidden = !!S.fit || !KINDS.some(k => !isLocked(k) && ring(k).length > 1); $('fitbar').hidden = !S.fit; $('fitKind').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.v === 'me' ? !headOn() : !cur(b.dataset.v); b.setAttribute('aria-pressed', b.dataset.v === S.fit); }); strip($('spinShoes'), S.fit ? [] : ring('shoe'), cur('shoe'), pickShoe); wheel(); if (free) label();
 }
 
@@ -662,7 +712,7 @@ function viewHalf() {
   $('hk').hidden = !!t || kinds.length < 2; $('hk').querySelectorAll('button').forEach(b => { b.hidden = !kinds.includes(b.dataset.v); b.setAttribute('aria-pressed', b.dataset.v === k); });
   const none = t ? !l.length : !k; $('how').hidden = none; $('half').classList.toggle('none', none); $('vsRow').hidden = none; $('withRow').hidden = none || !!t;
   if (none) { $('halfH').textContent = t ? '家里还没有' + KN[t.kind] + '，\u200b没得比' : '再录一件，\u200b就能对半比'; $('half').classList.remove('home'); $('gain').innerHTML = '<p class="plain">' + (t ? '录一' + UNIT[t.kind] + '最像的，再回来看。' : '同一种衣服录满两件，就能左右各放一半。') + '</p><button class="btn ink">录家里的衣服</button>'; $('gain').lastElementChild.onclick = () => openAdd('home'); $('nextB').hidden = true; return; }
-  let right = t || byId(S.right); if (!t && (!right || right.kind !== k || right.status !== 'home')) right = cur(k); const near = l.filter(i => i !== right).sort((a, b) => dE(L(a.colors[0]), L(right.colors[0])) - dE(L(b.colors[0]), L(right.colors[0]))); let left = byId(S.vs); if (!near.includes(left)) left = near[0];
+  let right = t || byId(S.right); if (!t && (!right || right.kind !== k || right.status !== 'home')) right = cur(k); const near = nearTo(right); let left = byId(S.vs); if (!near.includes(left)) left = near[0];
   S.right = right.id; $('halfH').textContent = left === near[0] ? (t ? '颜色最像的是\u200b家里的' + left.name : right.name + '和' + left.name + '\u200b颜色最像') : left.name + '和\u200b' + right.name;
   const ok = k === 'shoe' ? other('top') : other(k), good = it => homes(ok).filter(i => { const o = outfit({ [k]: it, [ok]: i }); return !(o.top && o.bottom && check(o)); }), a = good(right), b = good(left), more = a.filter(i => !b.includes(i)), less = b.filter(i => !a.includes(i)), nm = q => q.slice(0, 3).map(i => esc(i.name)).join('、') + (q.length > 3 ? '等 ' + q.length + ' ' + UNIT[ok] : '');
   $('gain').innerHTML = !homes(ok).length ? '<p class="plain">还没录' + KN[ok] + '，先只看样子。</p>' : '<div class="tally">' + [[b, t ? '家里那' + UNIT[k] : '左边那' + UNIT[k]], [a, t ? '新的这' + UNIT[k] : '右边那' + UNIT[k]]].map(([q, w]) => '<p><b class="num">' + q.length + '</b><span><small>' + UNIT[ok] + KN[ok] + '配得上</small>' + w + '</span></p>').join('') + '</div><p class="more">' + (t ? (more.length ? '买了会多配得上：' + nm(more) + '。' : '家里那' + UNIT[k] + '能配的，它没有多出来。') + (less.length ? '反而配不上：' + nm(less) + '。' : '') : (more.length ? '只有右边配得上：' + nm(more) + '。' : '') + (less.length ? '只有左边配得上：' + nm(less) + '。' : '')) + '</p>';
@@ -701,15 +751,15 @@ const VIEWS = { all: viewAll, spin: viewSpin, half: viewHalf };
 function head() {
   const t = tryItem(), nw = S.items.filter(i => i.status === 'new'), p = $('now'); p.disabled = !t && !nw.length;
   p.innerHTML = t ? img(t) + '<span><b>' + esc(t.name) + '</b><u>只看家里的</u></span>' : S.items.length ? '<span><b>家里的衣服</b>' + (nw.length ? '<u>回到在试的</u>' : '') + '</span>' : '';
-  badge(); const n = kept().length; $('tCard').firstElementChild.textContent = t ? '冷静卡' : '定好的'; $('tCard').lastElementChild.textContent = n || ''; Ticket.trays();
+  badge(); const n = kept().length; $('tCard').lastElementChild.textContent = n || ''; Ticket.trays();
 }
-$('now').onclick = () => { if (tryItem()) { S.trying = null; } else { const n = S.items.filter(i => i.status === 'new').pop(); if (!n) return; S.trying = n.id; S.sel[n.kind] = n.id; S.lock = true; settle(); } S.fit = null; S.vs = S.right = null; anims = {}; render(); };
+$('now').onclick = () => { if (tryItem()) { S.trying = null; } else { const n = S.items.filter(i => i.status === 'new').pop(); if (!n) return; S.trying = n.id; S.sel[n.kind] = n.id; settle(); } S.fit = null; S.vs = S.right = null; anims = {}; render(); };
 function render() {
   frame();   const empty = !S.items.length; $('start').hidden = !empty; $('tabs').hidden = empty;  for (const m in VIEWS) $(m).hidden = empty || m !== S.mode; head(); note(); $('tabs').querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-selected', b.dataset.m === S.mode));
   $('startB').hidden = booting; $('startH').textContent = booting ? '正在打开衣柜' : '随手拍，也能配'; if (empty) { if (!booting) opening(); return; }
   VIEWS[S.mode]();
 }
-function go(m) { endFit(); const t = tryItem(); if (m === 'spin' && t && cur(t.kind) !== t) S.lock = false; if (m === 'half' && S.mode !== 'half') gapSig = ''; S.mode = m; history.replaceState(null, '', '#' + m); render(); }
+function go(m) { endFit(); if (m === 'half' && S.mode !== 'half') gapSig = ''; S.mode = m; history.replaceState(null, '', '#' + m); render(); }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'tCard') { endFit(); return openCard(); } const t = tryItem(); if (t && b.dataset.m === 'half') S.sel[t.kind] = t.id; go(b.dataset.m); };
 $('startB').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.a === 'demo' ? startDemo() : openAdd(b.dataset.a); };
 /* ───── 还没有衣服时：先站一身示例衣服，点着玩。示例只在画面里，不进衣柜 ───── */
@@ -720,7 +770,7 @@ async function opening() {
   Demo.sel = { top: l.find(i => i.id === 'demo-jacket'), bottom: of('bottom')[0], shoe: of('shoe')[0] }; door = Booth($('startFig'), { head: 16, foot: 20, alive: () => !$('start').hidden, locked: () => false, tap: (k, n) => { clearInterval(doorT); next(k, n); } }); door.show(Demo.sel); $('startTip').hidden = false;
   /* 没人碰的时候，隔一会儿自己换一件 */ const order = ['bottom', 'top', 'bottom', 'shoe', 'top']; let i = 0; if (!calm) doorT = setInterval(() => { if ($('start').hidden) return clearInterval(doorT); if ($('add').hidden && !document.hidden) next(order[i++ % order.length], 1); }, 2400);
 }
-async function startDemo() { let l; try { l = await Demo.load(); } catch (e) { return toast('示例没载入，刷新一下再试'); } clearInterval(doorT); S.demo = true; S.items = l.map(i => Object.assign({}, i, { outfits: [] })); const t = byId('demo-mine'); t.status = 'new'; S.trying = t.id; S.sel = { top: t.id, bottom: 'demo-camel', shoe: 'demo-loafer' }; S.lock = true; S.mode = 'all'; settle(); render(); }
+async function startDemo() { let l; try { l = await Demo.load(); } catch (e) { return toast('示例没载入，刷新一下再试'); } clearInterval(doorT); S.demo = true; S.items = l.map(i => Object.assign({}, i, { outfits: [] })); const t = byId('demo-mine'); t.status = 'new'; S.trying = t.id; S.sel = { top: t.id, bottom: 'demo-camel', shoe: 'demo-loafer' }; S.mode = 'all'; settle(); render(); }
 function endDemo() { S.demo = false; S.items = S.items.filter(i => !i.demo); S.trying = null; S.vs = S.right = null; S.sel = { top: null, bottom: null, shoe: null }; booth.reset(); }
 addEventListener('hashchange', () => { const m = location.hash.slice(1); if (VIEWS[m] && m !== S.mode) go(m); });
 if (VIEWS[location.hash.slice(1)]) S.mode = location.hash.slice(1);
