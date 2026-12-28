@@ -212,9 +212,6 @@ main{grid-row:3;position:relative;min-height:0}
 #startTip{position:absolute;right:18px;top:46%;width:76px;text-align:right;font-size:13px;color:var(--ink2);line-height:1.45;pointer-events:none}
 
 /* 只剩这一身 */
-#solo{position:fixed;inset:0;z-index:40;background:var(--card);overflow:hidden;cursor:pointer}
-#solo canvas{position:absolute;inset:0;width:100%;height:100%}
-#soloT{position:absolute;left:16px;right:16px;bottom:max(26px,env(safe-area-inset-bottom));text-align:center;font-weight:600}
 
 /* 录衣服、修一下、衣柜、冷静卡 */
 .dim{color:var(--ink2);font-size:14px}
@@ -338,6 +335,34 @@ main{grid-row:3;position:relative;min-height:0}
 }
 /* 电脑窗口矮：左边那栏收一收，按钮不用往下滚 */
 @media (min-width:860px) and (max-height:720px){.tally .num{font-size:64px}.tally p{padding:10px 16px 9px 24px}#half h1{padding:12px 24px 10px}#gain .more{padding:7px 24px}.tools2{padding:8px 24px 12px}#half .dock .th{height:50px}#spin .dock{padding:12px 24px 14px;gap:10px}}
+/* 小票 */
+.slot{position:absolute;z-index:1;border-radius:3px;background:#0d1411;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(255,255,255,.7),0 0 0 1px rgba(255,255,255,.18)}
+#goBox,#spin .dock{position:relative}
+#goBox .slot{left:50%;bottom:-3px;width:106px;height:6px;margin-left:-53px}#goBox:has([hidden]) .slot{display:none}
+#spin .dock .slot{right:16px;top:-3px;width:106px;height:6px}#spin .dock:has(#keepB[hidden]) .slot{display:none}
+.press{position:fixed;z-index:35;overflow:hidden;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(20,32,26,.35)) drop-shadow(0 9px 12px rgba(20,32,26,.28))}
+.press .tk{position:absolute;left:0;top:0;pointer-events:auto}
+.tk{display:flex;flex-direction:column;background:linear-gradient(#fdfdf9,#f7f7f0);color:var(--ink);text-align:left;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/9px 100% repeat-x;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/9px 100% repeat-x}
+.tk .pic,.one.tk .pic{background:none;border:0;position:relative;display:block;flex:1;min-height:0;padding:8px 6px 4px}.tk canvas{display:block;width:100%;height:100%;object-fit:contain}
+.hues{display:flex;flex:none;height:18px}.hues i{flex:1;display:block}
+.tk .txt,.one.tk .txt{display:flex;gap:9px;align-items:flex-start;padding:9px 10px 13px;font-size:12px;line-height:1.4;min-height:58px;background:none;border:0}.tk .txt b{flex:none;font-size:12px;font-weight:600;white-space:nowrap}.tk .txt .num{font-size:38px;margin:0 2px;color:var(--ink);vertical-align:-1px}.tk .txt span,.one.tk .txt span{display:inline;padding:0;min-height:0;border:0;background:none;font-size:inherit}.one.tk .txt .num{font-size:38px;line-height:.76}.tk .txt>span{text-wrap:balance}.tk .txt em{font-style:normal;color:var(--dim)}
+.ok{position:absolute;right:9px;top:11px;width:40px;height:40px;border:2.5px solid #c9281b;border-radius:50%;color:#c9281b;font:900 22px/35px "Noto Sans SC","PingFang SC",sans-serif;text-align:center;transform:rotate(-13deg);mix-blend-mode:multiply;opacity:.92;-webkit-mask:radial-gradient(circle at 30% 24%,#000a 0 5%,#000 14%),#000;mask:radial-gradient(circle at 30% 24%,#0008 0 6%,#000 16%)}
+.wet .ok{visibility:hidden}
+/* 收好的票：键后面露出票头 */
+.stubs{position:absolute;left:0;right:0;bottom:100%;display:flex;gap:3px;justify-content:center;align-items:flex-end;height:12px;overflow:hidden;pointer-events:none}.stubs i{width:16px;border:1.5px solid #fdfdf9;border-bottom:0;border-radius:1.5px 1.5px 0 0;box-shadow:0 0 0 .5px rgba(20,32,26,.55)}
+#tray{display:none}
+.cards{align-items:start}.one.tk{border-radius:0;box-shadow:none;overflow:visible;height:auto}.one.tk::after{display:none}.one.tk .pic{flex:none;height:auto;aspect-ratio:1/1.34;min-height:0;padding:10px 6px 6px}.one.tk canvas{height:100%}.one.tk:active{transform:translateY(3px);box-shadow:none}
+.cards>li{list-style:none}.cards{filter:drop-shadow(0 1px 1px rgba(20,32,26,.3)) drop-shadow(0 5px 7px rgba(20,32,26,.18))}
+@media (min-width:860px){
+  #goBox .slot{left:auto;right:-3px;bottom:14px;width:6px;height:min(150px,calc(100% - 24px));margin:0}
+  #spin .dock .slot{right:30px}
+  #tray{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;background:var(--deck);border-top:1px solid var(--groove);box-shadow:inset 0 1px 0 var(--hi),0 -6px 10px rgba(30,50,40,.1);padding:10px 12px 10px 18px}
+  #tray>p{font-size:12.5px;line-height:1.45;font-weight:600}#tray .num{font-size:46px;margin-right:4px}
+  #tray>div{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px}
+  .t{flex:none;width:58px;height:92px;padding:0;display:flex;flex-direction:column;background:#fbfbf6;box-shadow:0 1px 2px rgba(20,32,26,.45);border-radius:1px}.t canvas{flex:1;min-height:0;width:100%;object-fit:contain;padding-top:4px}.t .hues{height:10px}.t:hover{transform:translateY(-3px)}.t.soon{visibility:hidden}
+  .t.no{background:rgba(255,255,255,.16);box-shadow:inset 0 1px 3px rgba(30,50,40,.35)}
+}
+@media (min-width:860px) and (max-height:640px){.t{height:70px;width:46px}#tray{padding-top:6px;padding-bottom:6px}}
 </style>
 </head>
 <body>
@@ -360,18 +385,19 @@ main{grid-row:3;position:relative;min-height:0}
       <div class="mod roll" id="rollA"></div>
       <div class="mod roll" id="rollB"></div>
       <div class="mod" id="levBox"><button class="lev" id="lev"></button></div>
-      <div class="mod" id="goBox"><span class="well"><button class="go" id="keepA">这套行</button></span></div></div>
+      <div class="mod" id="goBox"><span class="well"><button class="go" id="keepA">这套行</button></span><i class="slot" aria-hidden="true"></i></div></div>
     <div id="allSide">
       <div id="allTop"><div class="strip" id="allShoes" aria-label="换鞋"></div><div class="seg" id="look"><button data-v="fig" aria-pressed="true">看人</button><button data-v="dots" aria-pressed="false">看颜色</button></div></div>
       <div id="wallBox"><div id="wall"></div></div>
       <div class="key" id="keys"><span class="k1"><i class="new">新</i>新衣服</span><span>淡掉的，配色别扭</span><span class="k3">你说过行</span></div>
+      <div id="tray"><p></p><div></div></div>
     </div>
   </section>
 
   <section class="view" id="spin" hidden aria-label="转着配">
     <div class="say"><h1 id="spinH"></h1><div id="spinSlip" aria-live="polite"></div></div>
     <div class="fig" id="wheel" tabindex="0" aria-label="搭配转架，左右方向键换裤子，上下方向键换上衣"><canvas id="spinC"></canvas><div class="lens" id="spinLens" hidden><button data-v="neck" aria-label="近看领口"><canvas></canvas></button><button data-v="wrist" aria-label="近看手腕"><canvas></canvas></button></div></div>
-    <div class="dock deck"><span class="well"><button class="go" id="keepB">这套行</button></span><p id="names"></p><div class="strip" id="spinShoes" aria-label="换鞋"></div>
+    <div class="dock deck"><i class="slot" aria-hidden="true"></i><span class="well"><button class="go" id="keepB">这套行</button></span><p id="names"></p><div class="strip" id="spinShoes" aria-label="换鞋"></div>
       <div class="row" id="dockRow"><button class="btn" id="rand">随便转</button><button class="btn" id="fit">调大小</button><button class="lev" id="lock" aria-pressed="true"></button></div>
       <div id="fitbar" hidden><div class="seg" id="fitKind"><button data-v="top">上衣</button><button data-v="bottom">裤子</button><button data-v="shoe">鞋</button><button data-v="me">头</button></div><button class="btn" id="fminus" aria-label="缩小">−</button><button class="btn" id="fplus" aria-label="放大">＋</button><button class="btn ink" id="fitok">好了</button></div></div>
   </section>
@@ -390,9 +416,8 @@ main{grid-row:3;position:relative;min-height:0}
   <button role="tab" data-m="all"><b>看全部</b></button>
   <button role="tab" data-m="spin"><b>转着配</b></button>
   <button role="tab" data-m="half"><b>对半比</b></button>
-  <button id="tCard"><b>冷静卡</b><span></span></button>
+  <button id="tCard"><b>冷静卡</b><i class="stubs" aria-hidden="true"></i><span></span></button>
 </nav>
-<div id="solo" role="status" hidden><canvas></canvas><p id="soloT"></p></div>
 <section class="full" id="add" role="dialog" aria-modal="true" hidden aria-label="录衣服"><div class="in">
   <div class="hd"><button class="link" id="aCancel">取消</button><h2 id="aTitle"></h2><span></span></div>
   <div class="sc" id="aBody"></div>
@@ -431,6 +456,7 @@ main{grid-row:3;position:relative;min-height:0}
 <script src="me.js"></script>
 <script src="look.js"></script>
 <script src="stage.js"></script>
+<script src="ticket.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

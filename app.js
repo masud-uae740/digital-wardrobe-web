@@ -175,7 +175,7 @@ hit('cBody', b => { if (b.dataset.bk) return backup(b.dataset.bk); if ('fine' in
 function openCard() {
   const t = tryItem(), v = kept(), n = v.length, b = $('kBody'); $('kT').textContent = t ? '冷静卡' : '定好的'; $('kFoot').hidden = !t;
   b.innerHTML = '<p class="big">' + (t ? esc(t.name) + '能配成 <span class="num">' + n + '</span> 套' : n ? '定好了 <span class="num">' + n + '</span> 套' : '还没有定好的') + '</p>' + (!t ? n ? '' : '<p class="dim">看到顺眼的一身，点「这套行」，就会收在这里。</p>' : n < 2 ? (S.turned || n ? '<p class="warn">不到 2 套，买回去容易吃灰。</p>' : '<p class="dim">还没开始配。看到顺眼的一身，点「这套行」。</p>') : '') + '<div class="cards"></div>';
-  v.forEach(s => { const o = unpack(s), f = document.createElement('button'), c = document.createElement('canvas'), p = document.createElement('span'); f.className = 'one'; ready([o.top, o.bottom, o.shoe, ...withMe()]).then(() => drawCard(o, c, 1)); p.textContent = KINDS.filter(k => k !== (t && t.kind) && o[k]).map(k => o[k].name).join('、'); f.append(c, p); f.onclick = () => { KINDS.forEach(k => { if (o[k]) S.sel[k] = o[k].id; }); $('card').hidden = true; go('all'); }; b.lastElementChild.append(f); }); if (!n && t) b.insertAdjacentHTML('beforeend', '<div class="alone">' + img(t) + '</div>'); $('card').hidden = false;
+  Ticket.list().forEach((s, i) => { const o = unpack(s), f = document.createElement('button'); f.className = 'one'; Ticket.face(s, i + 1, f, 1); f.onclick = () => { KINDS.forEach(k => { if (o[k]) S.sel[k] = o[k].id; }); $('card').hidden = true; go('all'); }; b.lastElementChild.append(f); }); if (!n && t) b.insertAdjacentHTML('beforeend', '<div class="alone">' + img(t) + '</div>'); $('card').hidden = false;
 }
 $('kNo').onclick = e => arm(e.currentTarget, '再点一次，删掉这件', () => { remove(S.trying); $('card').hidden = true; render(); toast('没买，已经拿掉'); });
 $('kYes').onclick = () => { const t = tryItem(); t.status = 'home'; S.trying = null; saveItem(t); S.sel[t.kind] = t.id; S.vs = S.right = null; $('card').hidden = true; render(); toast('放进衣柜了'); };
@@ -502,12 +502,12 @@ const owner = o => { const t = tryItem(); return !o.top || !o.bottom ? null : !t
 const atHome = s => s.split('|').every(id => !id || byId(id).status === 'home');
 function kept() { const t = tryItem(); if (t) return valid(t); const all = new Set(); S.items.forEach(i => { if (i.status === 'home') valid(i).filter(atHome).forEach(x => all.add(x)); }); return [...all]; }
 function keepBtn(b) { const o = outfit(), it = owner(o); b.hidden = !it; if (!it) return; const on = kept().includes(key(o)); b.textContent = on ? '已记下' : '这套行'; b.setAttribute('aria-pressed', on); }
-function keep(fig, V) {
+function keep(btn) {
   const o = outfit(), it = owner(o), k = key(o), on = kept().includes(k), m = nowMe('head'); if (!it) return;
   S.items.forEach(i => { const at = (i.outfits || []).indexOf(k); if (i !== it && at >= 0 && on) { i.outfits.splice(at, 1); saveItem(i); } }); const at = (it.outfits = it.outfits || []).indexOf(k); it.wore = (Array.isArray(it.wore) ? it.wore : []).filter(x => x.k !== k); if (at >= 0) it.outfits.splice(at, 1); if (!on) { it.outfits.push(k); it.wore.push({ k, at: Date.now(), me: m ? m.id : '' }); }
-  S.turned++; buzz(14); saveItem(it); render(); if (!on) solo(fig, V, o, '记下了，' + (tryItem() ? it.name + '能配 ' : '定好 ') + kept().length + ' 套'); else toast('拿掉了');
+  S.turned++; buzz(14); saveItem(it); render(); if (!on) { Ticket.print(btn, k); render(); } else toast('拿掉了');
 }
-$('keepA').onclick = () => keep($('booth'), booth.view()); $('keepB').onclick = () => keep($('wheel'), spinView());
+$('keepA').onclick = e => keep(e.currentTarget); $('keepB').onclick = e => keep(e.currentTarget);
 const pickShoe = it => { S.sel.shoe = it.id; render(); };
 
 /* ───── 滚轮：按住往下拨换下一件，往上拨换上一件，每过一格换一次；点上半边、下半边也行 ───── */
@@ -701,7 +701,7 @@ const VIEWS = { all: viewAll, spin: viewSpin, half: viewHalf };
 function head() {
   const t = tryItem(), nw = S.items.filter(i => i.status === 'new'), p = $('now'); p.disabled = !t && !nw.length;
   p.innerHTML = t ? img(t) + '<span><b>' + esc(t.name) + '</b><u>只看家里的</u></span>' : S.items.length ? '<span><b>家里的衣服</b>' + (nw.length ? '<u>回到在试的</u>' : '') + '</span>' : '';
-  badge(); const n = kept().length; $('tCard').firstElementChild.textContent = t ? '冷静卡' : '定好的'; $('tCard').lastElementChild.textContent = n || '';
+  badge(); const n = kept().length; $('tCard').firstElementChild.textContent = t ? '冷静卡' : '定好的'; $('tCard').lastElementChild.textContent = n || ''; Ticket.trays();
 }
 $('now').onclick = () => { if (tryItem()) { S.trying = null; } else { const n = S.items.filter(i => i.status === 'new').pop(); if (!n) return; S.trying = n.id; S.sel[n.kind] = n.id; S.lock = true; settle(); } S.fit = null; S.vs = S.right = null; anims = {}; render(); };
 function render() {

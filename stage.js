@@ -89,7 +89,7 @@ function Booth(canvas, { head = 44, foot = 20, alive, tap, locked }) {
     if (held) held.lag += (held.x - held.lag) * .22; if (busy) kick(); else rest();
   }
   /* 停下来以后，趁空把“这套行”要用的大图先备好，点的时候马上就有 */
-  let restT = 0; const rest = () => { clearTimeout(restT); const o = cur; if (canvas.id === 'allFig') restT = setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (cur === o && alive() && !held && !raf) dressed(o, soloS(innerWidth, innerHeight) * dpr()); }), 380); };
+  let restT = 0; const rest = () => { clearTimeout(restT); const o = cur; if (canvas.id === 'allFig') restT = setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (cur === o && alive() && !held && !raf) dressed(o, 1.1); }), 380); };
   /* 手指直接碰衣服：点一下换下一件，左右拨也行，按住不动看细节 */
   const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const where = e => { const y = (at(e)[1] - V.oy) / V.s - (FLOOR - low(cur)); return cur.bottom && y > (cur.top ? hemY(cur.top) - 14 : 320) ? cur.shoe && y > 752 + lift(cur.top, cur.bottom) ? 'shoe' : 'bottom' : cur.top ? 'top' : 'bottom'; };
@@ -110,20 +110,4 @@ function Booth(canvas, { head = 44, foot = 20, alive, tap, locked }) {
   };
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('contextmenu', e => e.preventDefault());
   return { show, sway, kick, view: () => V, clear() { layers.clear(); lows.clear(); kick(); }, reset() { cur = null; slots = {}; held = zoom = null; } };
-}
-
-/* ───── 选定：别的都退开，只剩这一身，看清楚了再回来。点一下马上回来 ───── */
-let soloT = 0, soloEnd = null; const soloS = (w, h) => Math.min((h - 118) / (FLOOR - crown()), w / BW);
-function solo(fig, V, o, line) {
-  const el = $('solo'), c = el.firstElementChild, d = dpr(); clearTimeout(soloT); if (soloEnd) soloEnd(); el.hidden = false; $('soloT').textContent = line; const w = el.clientWidth, h = el.clientHeight, s = soloS(w, h), k = s * d; c.width = Math.round(w * d); c.height = Math.round(h * d);
-  const g = pen(c), sp = dressed(o, k), foot = h - 78, dy = FLOOR - low(o); if (sp) { g.setTransform(k, 0, 0, k, Math.round(w * d / 2 - CX * k), Math.round(foot * d - FLOOR * k)); floorShade(g, 1); g.drawImage(sp.c, sp.x, sp.y + dy, sp.w, sp.h); }
-  /* 从原来的位置、原来的大小走近；看完再走回去 */
-  const src = fig.querySelector('canvas'), r = fig.getBoundingClientRect(), q = V.s / s, near = 'translate(' + (r.left + V.ox + CX * V.s - w / 2) + 'px,' + (r.top + V.oy + FLOOR * V.s - foot) + 'px) scale(' + q + ')', clear = 'rgba(' + PAPER_RGB + ',0)', full = 'rgba(' + PAPER_RGB + ',1)';
-  c.style.transformOrigin = '50% ' + foot + 'px'; src.style.visibility = 'hidden'; el.style.pointerEvents = ''; soloEnd = () => { src.style.visibility = ''; el.hidden = true; soloEnd = null; el.getAnimations({ subtree: true }).forEach(a => a.cancel()); };
-  const shut = quick => {
-    clearTimeout(soloT); if (el.style.pointerEvents) return; el.style.pointerEvents = 'none'; if (calm) return soloEnd(); const o = { duration: quick ? 170 : 300, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' };
-    el.animate([{ backgroundColor: full }, { backgroundColor: clear }], o); $('soloT').animate([{ opacity: 1 }, { opacity: 0 }], Object.assign({}, o, { duration: 90 })); const end = soloEnd; c.animate([{ transform: 'none' }, { transform: near }], o).onfinish = () => { if (soloEnd === end) end(); };
-  };
-  el.onpointerdown = e => { e.preventDefault(); shut(true); }; soloT = setTimeout(shut, calm ? 900 : 1500); if (calm) return;
-  el.animate([{ backgroundColor: clear }, { backgroundColor: full }], { duration: 200, easing: 'ease-out' }); c.animate([{ transform: near }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,.8,.25,1)' }); $('soloT').animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 520 });
 }
