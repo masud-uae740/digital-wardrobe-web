@@ -135,12 +135,31 @@ const hit = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('but
 let editing = false;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.full').hidden = true; render(); });
 $('bCloset').onclick = () => { endFit(); editing = false; closet(); $('closet').hidden = false; }; $('cEdit').onclick = () => { editing = !editing; closet(); }; $('cAdd').onclick = () => { $('closet').hidden = true; openAdd('home'); }; $('bNew').onclick = () => { endFit(); openAdd('new'); };
-/* 备份：导出成一个文件；导入只在不是 Claude 里时有（那时数据存在这台设备上） */
-const backupBar = () => !Store.local ? '' : '<h3>备份</h3><p class="dim">' + '衣服和照片只存在这台设备的浏览器里，没有上传。手机和电脑各存各的；换设备、清浏览器数据之前，先导出一份，在另一边导入。' + '</p><div class="row bk"><button class="btn" data-bk="out">导出备份</button>' + '<button class="btn" data-bk="in">导入备份</button>' + '</div>';
+/* 备份：导出成一个文件。搬家：Claude 里不能下载文件，就复制出一大段文字，到新网址粘贴进去。导入只在不是 Claude 里时有（那时数据存在这台设备上） */
+let mv = null;
+const backupBar = () => {
+  if (!Store.db) return '';
+  if (!Store.local) return '<h3>搬到不用登录的新网址</h3><p class="dim">衣服、「现在的我」和借来的造型都会带上。先点「准备」，再点「复制」，到新网址的「衣柜」页点「粘贴搬家数据」。文字很长，只放在你自己的剪贴板里，不会上传。</p>' + (mv && mv.text ? '<textarea id="mvText" class="mv" readonly rows="4">' + esc(mv.text) + '</textarea><div class="row bk"><button class="btn ink" data-bk="mv-copy">复制（' + mv.n + ' 件）</button></div>' : '<div class="row bk"><button class="btn ink" data-bk="mv-make">准备搬家数据</button></div>');
+  return '<h3>备份和搬家</h3><p class="dim">衣服和照片只存在这台设备的浏览器里，没有上传。手机和电脑各存各的；换设备、清浏览器数据之前，先导出一份，在另一边导入。从 Claude 里的旧衣柜搬过来，点「粘贴搬家数据」。</p>' + (mv && mv.mode === 'in' ? '<textarea id="mvText" class="mv" rows="4" placeholder="把复制好的搬家数据粘贴在这里"></textarea><div class="row bk"><button class="btn ink" data-bk="mv-go">导入</button><button class="btn" data-bk="mv-no">不导了</button></div>' : '<div class="row bk"><button class="btn" data-bk="out">导出备份</button><button class="btn" data-bk="in">导入备份</button><button class="btn" data-bk="mv-paste">粘贴搬家数据</button></div>');
+};
 async function backup(how) {
   if (how === 'in') return $('bkFile').click();
+  if (how === 'mv-paste') { mv = { mode: 'in' }; return closet(); }
+  if (how === 'mv-no') { mv = null; return closet(); }
+  if (how === 'mv-copy') {
+    const t = $('mvText'); try { await navigator.clipboard.writeText(mv.text); return toast('已复制，去新网址粘贴'); } catch (e) { /* 不让直接复制就选中，让他自己复制 */ }
+    t.removeAttribute('readonly'); t.focus(); t.select(); try { if (document.execCommand('copy')) return toast('已复制，去新网址粘贴'); } catch (e) { /* 下面提示 */ } return toast('长按文字框，全选再复制');
+  }
+  if (how === 'mv-go') {
+    const v = $('mvText').value.trim(); if (!v) return toast('先把复制好的文字粘贴进来');
+    try { toast('正在导入…'); const b = await Backup.parse(v); await Store.local.put(b.docs, b.files); toast('导入了 ' + b.n + ' 件，正在刷新'); setTimeout(() => location.reload(), 900); } catch (er) { toast('这段文字不是搬家数据，再复制一次'); }
+    return;
+  }
   if (!Store.db) return toast('衣柜还没连上，等一下再试');
-  try { toast('正在打包…'); Backup.save(await Backup.make(Store)); toast('备份已导出，存好这个文件'); } catch (e) { toast('导出没成功，再试一次'); }
+  try {
+    toast('正在打包…'); const blob = await Backup.make(Store);
+    if (how === 'mv-make') { const text = await blob.text(); mv = { text, n: (text.match(/"items\/[^"]+":/g) || []).length }; closet(); toast('准备好了，点「复制」'); } else { Backup.save(blob); toast('备份已导出，存好这个文件'); }
+  } catch (e) { toast(how === 'mv-make' ? '准备没成功，再试一次' : '导出没成功，再试一次'); }
 }
 $('bkFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !Store.local) return;

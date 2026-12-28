@@ -65,8 +65,9 @@ const Backup = {
     a.href = URL.createObjectURL(blob); a.download = '衣柜备份-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '.json';
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   },
-  async read(file) {
-    const j = JSON.parse(await file.text());
+  async read(file) { return Backup.parse(await file.text()); },
+  async parse(text) {
+    let j; try { j = JSON.parse(text); } catch (e) { throw new Error('不是衣柜备份'); }
     if (!j || j.app !== 'digital-wardrobe' || !j.docs) throw new Error('不是衣柜备份');
     const files = {}; for (const id in j.assets || {}) files[id] = await (await fetch(j.assets[id])).blob();
     return { docs: j.docs, files, n: Object.keys(j.docs).filter(k => k.startsWith('items/')).length };
