@@ -42,6 +42,14 @@ const Tips = (() => {
     (s ? x('scarf', p('M42 100Q60 114 78 100Q86 108 82 118Q60 132 38 118Q34 108 42 100Z', '#8A8E93') + p('M66 118L82 116L88 168L72 171Z', '#8A8E93') + ln('M73 171v5M78 170.500v5M83 169.500v5M46 112q14 8 28 0', '#5d6166', 1.4)) + x('cap', p('M33 56Q32 24 60 24T87 56Q60 46 33 56Z', '#8A8E93') + p('M33 54Q60 44 87 54L98 62Q60 50 33 60Z', '#5d6166'), off) : '')) + x('hood', '<path d="M0 -60H120V6H0Z" fill="var(--sheet,#f3f3f1)" opacity=".88"/>' + edge(14, 1)) + veil(s ? 174 : 164);
   /* 手腕 */
   const wrist = '<g transform="translate(0 32)">' + p('M36 -8Q34 40 36 78Q30 92 34 112Q40 126 60 126T86 112Q90 92 84 78Q86 40 84 -8Z', C.skin) + p('M46 44H74V80H46Z', C.dark) + x('dial', '<circle cx="60" cy="62" r="18" fill="#141414"/><circle cx="60" cy="62" r="14.500" fill="#fff"/>' + ln('M60 62V53M60 62L67 66', '#141414', 1.8)) + x('sleeve', p('M27 -80H93L90 34H30Z', C.top) + ln('M30.500 28H89.500', '#8b8f94', 1.4)) + x('glare', p('M46 74L64 44L74 48L56 80Z', '#fff'), off) + '</g>' + ln('M47 146v14M60 148v14M73 146v14', '#b9b3a9', 1.4) + edge(22, 1) + edge(142, -1);
+  /* 单独拍的配饰：正中一件，底下一张素的纸 */
+  const flat = (s, y) => '<path d="M14 14H106V122H14Z" fill="#fff"/>' + x('mess', '<path d="M14 14H106V122H14Z" fill="#cfd3cf"/>' + ln('M14 30L38 14M14 56L76 14M14 84L106 20M14 110L106 48M34 122L106 74M70 122L106 98M14 100L36 122M14 66L70 122M14 34L102 122M34 14L106 86M70 14L106 50', '#8b9690', 3.4), off) + x('obj', s) + x('cast', p('M14 60L106 26V122H14Z', '#141414'), off) + edge(10, 1) + edge(126, -1);
+  const metal = '#8b8f94', links = d => '<path d="' + d + '" fill="none" stroke="' + metal + '" stroke-width="2.400" stroke-dasharray="3 1.500"/>';
+  const chain = links('M40 26C22 48 28 84 60 94C92 84 98 48 80 26') + '<circle cx="60" cy="101" r="7" fill="' + C.dark + '"/><circle cx="60" cy="101" r="3" fill="#fff"/>';
+  const specs = '<g fill="none" stroke="' + C.dark + '" stroke-width="3.600"><rect x="24" y="54" width="31" height="26" rx="11"/><rect x="65" y="54" width="31" height="26" rx="11"/><path d="M55 63q5-4 10 0"/></g>' + x('legs', ln('M26 58L44 34H60M94 58L76 34H60', C.dark, 3), off);
+  const watch = p('M50 22H70V114H50Z', C.top) + '<circle cx="60" cy="68" r="19" fill="' + C.dark + '"/><circle cx="60" cy="68" r="15" fill="#fff"/>' + ln('M60 68V58M60 68L67 73', '#141414', 1.8);
+  const cap = p('M34 74Q32 36 60 36T86 74Q60 66 34 74Z', C.top) + p('M34 73Q60 64 86 73Q98 80 92 88Q60 74 28 88Q22 80 34 73Z', C.dark) + ln('M60 36V68', '#5b5f64', 1.2);
+  const own = (pic, what, why, bad) => ({ box: [4, 128], pic: flat(pic), tips: [['bg', [24, 26], '找一块素的底子', '白纸最好，白的东西放深色布', { mess: 'opacity:1' }], ['way', [60, 68], what, why, bad], ['light', [92, 108], '别让影子压在上面', '深的影子会一起留下来', { cast: 'opacity:.42' }]] });
   const dimmed = { body: 'filter:brightness(.42)', lamp: 'transform:translate(78px,14px)' };
   /* 每条：位置在图上哪里、一句做法、一句原因、没拍好时图上的样子 */
   const SETS = {
@@ -69,7 +77,11 @@ const Tips = (() => {
     look: { box: [6, 176], pic: bust(1), tips: [
       ['front', [91, 66], '挑正脸的照片', '发型才对得上你的脸', { eyes: 'transform:translate(11px,0)' }],
       ['hair', [32, 96], '头发整个露出来', '被挡住的地方会缺', { cap: 'opacity:1' }],
-      ['scarf', [92, 160], '围脖整条看得到', '垂下来的两头也算', { veil: 'transform:translateY(-46px)' }]] } };
+      ['scarf', [92, 160], '围脖整条看得到', '垂下来的两头也算', { veil: 'transform:translateY(-46px)' }]] },
+    neck: own(chain, '摆成戴着的样子', '开口朝上，吊坠朝下', { obj: 'transform:translate(16px,30px) rotate(-24deg) scaleX(.42)' }),
+    glass: own(specs, '镜片正对镜头', '斜着拍，镜腿会留下来', { obj: 'transform:translate(18px,0) scaleX(.7)', legs: 'opacity:1' }),
+    watch: own(watch, '平放，从正上方拍', '斜着拍，表盘会变扁', { obj: 'transform:translate(30px,34px) scale(.5,.5)' }),
+    hat: own(cap, '帽檐朝着镜头', '侧着拍，戴上去是歪的', { obj: 'transform:translate(70px,-14px) rotate(24deg) scaleX(.6)' }) };
   const FEET = ['feet', [75, 166], '脚尖朝前站好', '整只鞋都要拍到', { veil: 'transform:translateY(-22px)' }];
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const set = (n, o) => { const s = SETS[n]; return o && o.shoe ? Object.assign({}, s, { tips: s.tips.map(t => t[0] === 'leg' ? FEET : t) }) : s; };

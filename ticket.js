@@ -9,11 +9,11 @@ const Ticket = (() => {
   const list = () => kept().map(k => [k, at(k)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
   const band = o => '<div class="hues"><i style="background:' + color(o.top) + '"></i><i style="background:' + color(o.bottom) + '"></i></div>';
   /* 票上的人，底是透明的，纸色透出来 */
-  function figure(c, o, K) { c.width = Math.round(BW * K); c.height = Math.round(BH * K); const g = pen(c), sp = dressed(o, K); g.setTransform(K, 0, 0, K, -BX * K, -BY * K); if (sp) g.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); }
+  function figure(c, o, K) { const up = headOn(o) ? UP : 0; c.width = Math.round(BW * K); c.height = Math.round((CH + up) * K); const g = pen(c), sp = dressed(o, K); g.setTransform(K, 0, 0, K, -BX * K, -(CY - up) * K); if (sp) g.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); }
   function face(k, n, el, K) {
-    const o = unpack(k), t = tryItem(); el.classList.add('tk'); const d = at(k);
+    const o = dress(unpack(k), k), t = tryItem(); el.classList.add('tk'); const d = at(k);
     el.innerHTML = '<span class="shop">翻翻书衣柜</span><span class="pic"><canvas></canvas><i class="ok">行</i></span>' + band(o) + '<span class="txt"><b>第<span class="num">' + n + '</span>套</b><span>' + KINDS.filter(q => o[q] && q !== (t && t.kind)).map(q => esc(o[q].name)).join('、') + (d ? '<br><em>' + day(d).replace(/ /g, '') + '定的</em>' : '') + '</span></span>';
-    ready([o.top, o.bottom, o.shoe, ...withMe()]).then(() => figure(el.querySelector('canvas'), o, K || .8)); return el;
+    ready([o.top, o.bottom, o.shoe, ...withMe(o)]).then(() => figure(el.querySelector('canvas'), o, K || .8)); return el;
   }
   /* 从哪个口出来、往哪边走、最后收到哪里 */
   function route(btn) {
@@ -50,8 +50,8 @@ const Ticket = (() => {
     const v = list(), hide = live ? v.length - 1 : v.length, heads = v.slice(0, hide).slice(-5); const st = $('tCard').querySelector('.stubs');
     st.innerHTML = heads.map((k, i) => { const o = unpack(k); return '<i style="height:' + (8 + (i * 5 + 2) % 4) + 'px;background:linear-gradient(' + color(o.top) + ' 50%,' + color(o.bottom) + ' 50%)"></i>'; }).join('');
     if (bump && !calm && st.lastElementChild) st.lastElementChild.animate([{ transform: 'translateY(9px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
-    const tr = $('tray'); if (!tr.offsetParent && !wide()) return; const now = v.join() + hide + S.trying; if (now === sig) return; sig = now;
-    const show = v.slice().reverse(), blanks = Math.max(0, 4 - show.length); tr.lastElementChild.replaceChildren(...show.map((k, i) => { const b = document.createElement('button'), o = unpack(k); b.className = 't' + (live && !i ? ' soon' : ''); b.title = KINDS.filter(q => o[q]).map(q => o[q].name).join('，'); b.setAttribute('aria-label', '看这套：' + b.title); b.innerHTML = '<canvas></canvas>' + band(o); ready([o.top, o.bottom, o.shoe]).then(() => figure(b.firstElementChild, o, .34)); b.onclick = () => { KINDS.forEach(q => { if (o[q]) S.sel[q] = o[q].id; }); render(); }; return b; }), ...Array.from({ length: blanks }, () => Object.assign(document.createElement('span'), { className: 't no' })));
+    const tr = $('tray'); if (!tr.offsetParent && !wide()) return; const now = v.join() + hide + S.trying + withMe().map(m => m.id); if (now === sig) return; sig = now;
+    const show = v.slice().reverse(), blanks = Math.max(0, 4 - show.length); tr.lastElementChild.replaceChildren(...show.map((k, i) => { const b = document.createElement('button'), o = dress(unpack(k), k); b.className = 't' + (live && !i ? ' soon' : ''); b.title = KINDS.filter(q => o[q]).map(q => o[q].name).join('，'); b.setAttribute('aria-label', '看这套：' + b.title); b.innerHTML = '<canvas></canvas>' + band(o); ready([o.top, o.bottom, o.shoe, ...withMe(o)]).then(() => figure(b.firstElementChild, o, .34)); b.onclick = () => { KINDS.forEach(q => { if (o[q]) S.sel[q] = o[q].id; }); wearSet(k); render(); }; return b; }), ...Array.from({ length: blanks }, () => Object.assign(document.createElement('span'), { className: 't no' })));
     tr.firstElementChild.innerHTML = v.length ? '<b class="num">' + v.length + '</b>张票' : '按红键，<br>票收在这里';
   }
   return { print, face, trays, list };

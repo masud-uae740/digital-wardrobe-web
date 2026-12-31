@@ -9,7 +9,7 @@ const spring = (t, w, z) => { if (t <= 0) return 1; const d = w * Math.sqrt(1 - 
 const soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
 
 /* 预先画好的一层层：动的时候只搬图，慢的手机也跟得上。sp = {c 图, x, y, w, h}，边都落在整像素上 */
-const layers = new Map(), tk = i => i ? [i.id, i.T.s.toFixed(4), i.T.x.toFixed(1), i.T.y.toFixed(1)].join() : '';
+const layers = new Map(), tk = i => i ? [i.id, i.T.s.toFixed(4), i.T.x.toFixed(1), i.T.y.toFixed(1), i.tuck ? 1 : ''].join() : '';
 function layer(name, k, [x, y, w, h], paint) {
   const key = k.toFixed(3) + name, old = layers.get(key); if (old) { layers.delete(key); layers.set(key, old); return old; }
   const X = Math.floor(x * k), Y = Math.floor(y * k), c = Seg.canvas(Math.ceil(w * k), Math.ceil(h * k)), g = pen(c); g.setTransform(k, 0, 0, k, -X, -Y); if (paint(g) === false) return null;
@@ -32,7 +32,7 @@ const LAYER = {
   top(o, k) { const t = o.top; return layer('t' + tk(t), k, [t.T.x - 20, t.T.y - 14, t.w * t.T.s + 40, t.h * t.T.s + 44], g => source(t) ? drawTop(g, t, k) : false); },
   bottom(o, k) { const b = o.bottom, up = lift(o.top, b); return layer('b' + tk(b) + tk(o.top), k, [b.T.x - 4, b.T.y + up - 4, b.w * b.T.s + 8, b.h * b.T.s + 8], g => { const im = source(b); if (!im) return false; if (o.top) waist(g, o.top); g.drawImage(im, b.T.x, b.T.y + up, b.w * b.T.s, b.h * b.T.s); }); },
   shoe(o, k) { return layer('s' + tk(o.shoe) + tk(o.bottom) + tk(o.top), k, [0, 560, 520, 340], g => source(o.shoe) ? drawShoe(g, o.shoe, o.bottom, lift(o.top, o.bottom)) : false); },
-  head(o, k) { const m = headOn(); return m && layer('h' + tk(m) + (Me.opt.hide ? 1 : 0) + (o.top ? 1 : 0) + m.skin, k, [110, -190, 300, 400], g => source(m) ? drawHead(g, { top: o.top }, k, CX) : false); },
+  head(o, k) { const m = headOn(); return m && layer('h' + tk(m) + (Me.opt.hide ? 1 : 0) + (o.top ? 1 : 0) + m.skin + looksOn().filter(tucked).map(tk).join(), k, [110, -190, 300, 400], g => source(m) && looksOn().every(l => !tucked(l) || source(l)) ? drawHead(g, { top: o.top }, k, CX) : false); },
   look(o, k) { const l = looksOn(); return l.length ? layer('l' + l.map(tk).join('+'), k, [60, -190, 400, 760], g => l.every(m => source(m)) ? drawLook(g, { look: l }, k, CX) : false) : null; }
 };
 const RANGE = { top: o => [100, hemY(o.top)], bottom: o => [o.top ? hemY(o.top) - 20 : 330, 820], shoe: () => [770, 860] };
@@ -48,8 +48,8 @@ function cloth(g, sp, k, y0, y1, dx) {
 }
 /* 整身合成一张，带影子。对半比、小票、退开只看衣服时用 */
 function dressed(o, k) {
-  const l = [o.top, o.bottom, o.shoe, ...withMe()].filter(Boolean); if (l.some(i => !source(i))) return null; const nx = o.nx == null ? '' : o.nx.toFixed(1);
-  return layer('d' + [tk(o.top), tk(o.bottom), tk(o.shoe), nx, withMe().map(tk).join('+'), headOn() ? headOn().id : '', Me.opt.hide].join('|'), k, [0, -200, 520, 1120], g => { const c = Seg.canvas(g.canvas.width, g.canvas.height), q = pen(c); q.setTransform(g.getTransform()); drawOutfit(q, o, k); const h = shade({ c, x: 0, y: -200, w: c.width / k, h: c.height / k }, k); g.imageSmoothingQuality = 'low'; g.drawImage(h.c, h.x, h.y, h.w, h.h); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); });
+  const l = [o.top, o.bottom, o.shoe, ...withMe(o)].filter(Boolean); if (l.some(i => !source(i))) return null; const nx = o.nx == null ? '' : o.nx.toFixed(1);
+  return layer('d' + [tk(o.top), tk(o.bottom), tk(o.shoe), nx, withMe(o).map(tk).join('+'), headOn(o) ? headOn(o).id : '', Me.opt.hide].join('|'), k, [0, -200, 520, 1120], g => { const c = Seg.canvas(g.canvas.width, g.canvas.height), q = pen(c); q.setTransform(g.getTransform()); drawOutfit(q, o, k); const h = shade({ c, x: 0, y: -200, w: c.width / k, h: c.height / k }, k); g.imageSmoothingQuality = 'low'; g.drawImage(h.c, h.x, h.y, h.w, h.h); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); });
 }
 
 /* 一块能换衣服的地方。tap(哪件, 方向) 换一件；locked(哪件) 时只晃一下不换 */

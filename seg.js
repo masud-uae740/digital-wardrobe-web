@@ -286,8 +286,88 @@ const Seg = (() => {
     }
     return out;
   }
+  /* ───── 单独拍的小配饰：项链、眼镜、手表、帽子 ─────
+     大件靠认主体（thing）；链子、镜框太细，认主体会糊成一片，所以再把底子的颜色算出来，
+     和底子不一样的才是它。底子越素越准，nice 是底子有多干净（0 到 1），花底子上只能靠认主体 */
+  function under(D, W, H, sal) {
+    /* 底子：先用平滑的曲面（光从一边照过来），再把附近的软阴影、小起伏补上 */
+    const k = Math.min(1, 240 / Math.max(W, H)), w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k)), n = w * h, c = [0, 1, 2].map(() => new Float32Array(n)), q = new Float32Array(n), m = new Float32Array(n);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = Math.min(h - 1, y * h / H | 0) * w + Math.min(w - 1, x * w / W | 0), j = y * W + x; for (let t = 0; t < 3; t++) c[t][i] += D[j * 4 + t]; q[i] = Math.max(q[i], sal[j]); m[i]++; }
+    for (let i = 0; i < n; i++) for (let t = 0; t < 3; t++) c[t][i] /= m[i] || 1;
+    const F = i => { const x = (i % w) / w * 2 - 1, y = (i / w | 0) / h * 2 - 1; return [1, x, y, x * x, x * y, y * y]; }, far = grow(q.map(v => v > .35 ? 1 : 0), w, h, 3);
+    let co = null; const at = (t, f) => { let s = 0; for (let a = 0; a < 6; a++) s += co[t][a] * f[a]; return s; }, off = i => { const f = F(i); let s = 0; for (let t = 0; t < 3; t++) s += (c[t][i] - at(t, f)) ** 2; return Math.sqrt(s / 3); };
+    const solve = (use, hold) => {
+      for (let z = 0; z < 7; z++) {
+        const A = Array.from({ length: 6 }, () => new Float64Array(9)); let k = 0; for (let i = 0; i < n; i++) if (use[i]) { const f = F(i); k++; for (let a = 0; a < 6; a++) { for (let b = 0; b < 6; b++) A[a][b] += f[a] * f[b]; for (let t = 0; t < 3; t++) A[a][6 + t] += f[a] * c[t][i]; } } if (k < 20) return null;
+        for (let a = 1; a < 6; a++) A[a][a] += k * (a < 3 ? .002 : .02); for (let p = 0; p < 6; p++) { let r = p; for (let a = p + 1; a < 6; a++) if (Math.abs(A[a][p]) > Math.abs(A[r][p])) r = a; [A[p], A[r]] = [A[r], A[p]]; for (let a = 0; a < 6; a++) if (a !== p) { const v = A[a][p] / A[p][p]; for (let b = p; b < 9; b++) A[a][b] -= v * A[p][b]; } } co = [0, 1, 2].map(t => A.map((r, a) => r[6 + t] / r[a]));
+        const e = []; for (let i = 0; i < n; i++) if (use[i]) e.push(off(i)); e.sort((a, b) => a - b); const lim = Math.min(26, Math.max(6, e[e.length * .55 | 0] * 2.6)); for (let i = 0; i < n; i++) use[i] = off(i) < lim && !(hold && far[i] && z < 3) ? 1 : 0;
+      } return { use, co, n: use.reduce((a, b) => a + b, 0) };
+    };
+    /* 两个起点：主体以外的；整张里最多的那种颜色。哪个能解释更多画面就用哪个 */
+    const bins = new Map(), bin = i => c.map(v => v[i] / 24 | 0).join(); for (let i = 0; i < n; i++) { const b = bin(i); bins.set(b, (bins.get(b) || 0) + 1); } const top = [...bins].sort((p, q) => q[1] - p[1])[0][0].split(',').map(v => v * 24 + 12);
+    const tries = [solve(Uint8Array.from(far, v => v ? 0 : 1), true), solve(Uint8Array.from({ length: n }, (_, i) => Math.hypot(c[0][i] - top[0], c[1][i] - top[1], c[2][i] - top[2]) < 45 ? 1 : 0))].filter(Boolean).sort((p, q) => q.n - p.n); if (!tries.length) return null; co = tries[0].co; const use = tries[0].use;
+    const f = Float32Array.from(use), r = Math.max(3, Math.round(w / 14)), W1 = box(f, w, h, r), B = [0, 1, 2].map(t => { const e = c[t].map((v, i) => use[i] ? v - at(t, F(i)) : 0), s = box(box(e, w, h, r), w, h, 2), g = box(W1, w, h, 2); return s.map((v, i) => at(t, F(i)) + (g[i] > .02 ? v / Math.max(.25, g[i]) : 0)); });
+    /* 底子自己有多花：看原图里挨着的点差多少 */
+    const e = []; for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) { const i = Math.min(h - 1, y * h / H | 0) * w + Math.min(w - 1, x * w / W | 0); if (!use[i]) continue; const j = (y * W + x) * 4; e.push(Math.hypot(D[j] - B[0][i], D[j + 1] - B[1][i], D[j + 2] - B[2][i]) / 1.732); } e.sort((a, b) => a - b); const noise = e.length > 50 ? e[e.length * .85 | 0] : 40;
+    const out = [0, 1, 2].map(() => new Float32Array(W * H)); for (let y = 0; y < H; y++) { const v = Math.max(0, Math.min(h - 1.001, (y + .5) * h / H - .5)), a = v | 0, g = v - a; for (let x = 0; x < W; x++) { const u = Math.max(0, Math.min(w - 1.001, (x + .5) * w / W - .5)), b = u | 0, f = u - b, i = a * w + b, j = y * W + x; for (let t = 0; t < 3; t++) { const p = B[t]; out[t][j] = (p[i] * (1 - f) + p[i + 1] * f) * (1 - g) + (p[i + w] * (1 - f) + p[i + w + 1] * f) * g; } } }
+    return { B: out, noise, nice: Math.max(0, Math.min(1, (22 - noise) / 14)) };
+  }
+  async function salient(src, W, H) {
+    const Q = 320, see = async (x, y, w, h) => { const c = canvas(Q, Q), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, w, h, 0, 0, Q, Q); const [P] = await ask('thing', Q, Q, g.getImageData(0, 0, Q, Q).data); return P; };
+    let r = [0, 0, src.width, src.height], P = await see(...r), x0 = Q, x1 = 0, y0 = Q, y1 = 0, n = 0; for (let i = 0; i < Q * Q; i++) if (P[i] > 150) { const x = i % Q, y = i / Q | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); n++; }
+    if (n > 40) { const m = 26, a = [Math.max(0, x0 - m), Math.max(0, y0 - m), Math.min(Q, x1 + m), Math.min(Q, y1 + m)]; if ((a[2] - a[0]) * (a[3] - a[1]) < Q * Q * .72) { r = [a[0] / Q * src.width, a[1] / Q * src.height, (a[2] - a[0]) / Q * src.width, (a[3] - a[1]) / Q * src.height]; P = await see(...r); } }
+    const c = canvas(Q, Q), g = c.getContext('2d'), d = g.createImageData(Q, Q); for (let i = 0; i < Q * Q; i++) d.data[i * 4 + 3] = P[i]; g.putImageData(d, 0, 0); const o = canvas(W, H), h = o.getContext('2d', { willReadFrequently: true }), k = W / src.width; h.imageSmoothingQuality = 'high'; h.drawImage(c, r[0] * k, r[1] * k, r[2] * k, r[3] * k); const s = h.getImageData(0, 0, W, H).data; return Float32Array.from({ length: W * H }, (_, i) => s[i * 4 + 3] / 255);
+  }
+  /* 附近 r 以内最大的 */
+  function most(a, W, H, r) { const t = new Float32Array(a.length), o = new Float32Array(a.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let m = 0; for (let u = Math.max(0, x - r); u <= Math.min(W - 1, x + r); u++) if (a[y * W + u] > m) m = a[y * W + u]; t[y * W + x] = m; } for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let m = 0; for (let v = Math.max(0, y - r); v <= Math.min(H - 1, y + r); v++) if (t[v * W + x] > m) m = t[v * W + x]; o[y * W + x] = m; } return o; }
+  /* 一块一块连起来的，按大小记号 */
+  function parts(m, W, H) { const id = new Int32Array(W * H), l = [null], st = []; for (let s = 0; s < id.length; s++) { if (!m[s] || id[s]) continue; const k = l.length, b = { n: 0, x0: W, x1: 0, y0: H, y1: 0 }; id[s] = k; st.push(s); while (st.length) { const i = st.pop(), x = i % W, y = i / W | 0; b.n++; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const j = i + v * W + u; if (x + u >= 0 && x + u < W && j >= 0 && j < id.length && m[j] && !id[j]) { id[j] = k; st.push(j); } } } l.push(b); } return { id, l }; }
+  /* 透明镜片后面透出来的镜腿不要：戴上以后从正面看不到它。镜框都贴着外轮廓，量出它有多粗，再往里就是镜片 */
+  function clear(al, W, H) {
+    const N = W * H, out = parts(Uint8Array.from(al, v => v < .06 ? 1 : 0), W, H), open = new Uint8Array(N); let sum = 0; for (let i = 0; i < N; i++) { const b = out.l[out.id[i]]; open[i] = b && (b.n > N * .1 || !b.x0 || !b.y0 || b.x1 === W - 1 || b.y1 === H - 1) ? 1 : 0; if (!open[i]) sum++; }
+    const d = new Float32Array(N).fill(1e6); for (let i = 0; i < N; i++) if (open[i]) d[i] = 0; const pass = (i, j, w) => { if (d[j] + w < d[i]) d[i] = d[j] + w; };
+    for (let y = 1; y < H; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; pass(i, i - 1, 1); pass(i, i - W, 1); pass(i, i - W - 1, 1.41); pass(i, i - W + 1, 1.41); } for (let y = H - 2; y >= 0; y--) for (let x = W - 2; x > 0; x--) { const i = y * W + x; pass(i, i + 1, 1); pass(i, i + W, 1); pass(i, i + W + 1, 1.41); pass(i, i + W - 1, 1.41); }
+    /* 从外往里，每一圈有多少是实的。实的一下子变少的那一圈，就是镜框的里边 */
+    const R = Math.round(Math.max(W, H) * .07), n = new Float64Array(R + 1), s = new Float64Array(R + 1); let deep = 0, see = 0; for (let i = 0; i < N; i++) { const k = Math.round(d[i]); if (d[i] > 0 && k <= R) { n[k]++; if (al[i] > .5) s[k]++; } if (d[i] > R * .8 && d[i] < 1e5) { deep++; if (al[i] < .3) see++; } }
+    if (!deep || see < deep * .5) return; let r = 2; while (r < R && s[r] > n[r] * .42) r++; r = r * 1.15 + 1.5; for (let i = 0; i < N; i++) if (d[i] > r && d[i] < 1e5 && al[i] > .1) al[i] = Math.max(.07, al[i] * Math.max(0, 1 - (d[i] - r) / 1.5));
+  }
+  async function small(src, kind, opt = {}) {
+    tell = opt.tell || (() => {}); const k = Math.min(1, 1300 / Math.max(src.width, src.height)), W = Math.round(src.width * k), H = Math.round(src.height * k), N = W * H, im = pixels(src, W, H), D = im.data, sal = await salient(src, W, H), U = under(D, W, H, sal), nice = U ? U.nice : 0;
+    /* 和底子差多少。soft 记下“和底子一个色、只是暗一点”的地方：可能是影子，也可能是它自己平滑的一面 */
+    const a = new Float32Array(N), soft = new Uint8Array(N); if (U) {
+      const n = Math.max(3.5, U.noise), lum = Float32Array.from({ length: N }, (_, i) => D[i * 4] * .3 + D[i * 4 + 1] * .59 + D[i * 4 + 2] * .11), mean = box(lum, W, H, 2), det = box(lum.map((v, i) => Math.abs(v - mean[i])), W, H, 1), sharp = Math.max(3.5, U.noise * .9);
+      for (let i = 0; i < N; i++) { const b = [U.B[0][i], U.B[1][i], U.B[2][i]], p = [D[i * 4], D[i * 4 + 1], D[i * 4 + 2]], bb = b[0] * b[0] + b[1] * b[1] + b[2] * b[2] + 300, t = (p[0] * b[0] + p[1] * b[1] + p[2] * b[2] + 300) / bb, e = Math.hypot(p[0] - t * b[0], p[1] - t * b[1], p[2] - t * b[2]), L = Math.sqrt(bb / 3), v = Math.hypot(e * 1.5, Math.abs(1 - t) * L * (t < 1 ? .9 : 1)) / n;
+        a[i] = v * n; if (v > 1.9 && t > .34 && t < 1.1 && e < Math.max(n * 1.6, (1 - t) * L * .3) && det[i] < sharp) soft[i] = 1; }
+      /* 半透明的边：和旁边它自己最实的地方比，差得少的就是混了底色 */ const peak = most(a, W, H, Math.max(2, Math.round(Math.max(W, H) / 260))); for (let i = 0; i < N; i++) { const lo = Math.max(n * 1.5, U.noise * 1.9), hi = Math.max(lo + n * 1.5, Math.min(52, peak[i] * .62)); a[i] = Math.max(0, Math.min(1, (a[i] - lo) / (hi - lo))); }
+      /* 影子有一边是慢慢淡进底子的；自己的一面四周都有清楚的边 */
+      const { id, l } = parts(soft, W, H), rim = new Float64Array(l.length), open = new Float64Array(l.length); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, k = id[i]; if (k) for (const j of [i - 1, i + 1, i - W, i + W]) if (!id[j]) { rim[k]++; if (a[j] <= .15) open[k]++; } }
+      for (let i = 0; i < N; i++) { const k = id[i]; if (k && open[k] > rim[k] * .12 && sal[i] < .72) a[i] = 0; }
+    }
+    let al = new Float32Array(N), big = 0;
+    if (kind === 'neck' && nice > .15) {
+      const m = Uint8Array.from(box(a, W, H, 1), (v, i) => v > .34 && a[i] > .3 ? 1 : 0), fat = grow(m, W, H, 1), { id, l } = parts(fat, W, H), w = l.map((b, i) => i ? { i, b, s: 0 } : null); for (let i = 0; i < N; i++) if (id[i]) w[id[i]].s += sal[i]; const o = w.slice(1).sort((p, q) => q.b.n * (.3 + q.s / q.b.n) - p.b.n * (.3 + p.s / p.b.n)), top = o[0]; if (!top) return null;
+      const keep = new Uint8Array(l.length); for (const q of o) if (q === top || (q.b.n > top.b.n * .05 && q.s / q.b.n > .25)) keep[q.i] = 1; for (let i = 0; i < N; i++) al[i] = keep[id[i]] ? a[i] : 0;
+      /* 珠子、吊坠中间和底子一个色的地方填实；链子围出来的大圈不填 */
+      const hole = parts(Uint8Array.from(al, v => v > .35 ? 0 : 1), W, H), lim = Math.max(60, top.b.n * .035); for (let i = 0; i < N; i++) { const b = hole.l[hole.id[i]]; if (b && b.n < lim && b.x0 > 0 && b.y0 > 0 && b.x1 < W - 1 && b.y1 < H - 1) al[i] = 1; }
+    } else {
+      const solid = kind === 'glass' ? .34 : .5, c = Uint8Array.from(sal, v => Math.min(255, v * 255)), t = tidy(c.map(v => v > 128 ? 1 : 0), W, H, .6); if (t.area < N * .002) return null; big = t.area;
+      const near = grow(t.m, W, H, Math.max(2, Math.round(Math.max(W, H) / 200))), o = cutout(src, c.map((v, i) => t.m[i] ? Math.max(200, v) : near[i] ? Math.min(v, 120) : 0), [W, H], W, H, solid, .3), d = o.getContext('2d').getImageData(0, 0, W, H).data; for (let i = 0; i < N; i++) al[i] = d[i * 4 + 3] / 255;
+      if (nice > .15) {
+        /* 素底子：漏掉的镜腿、表冠、帽檐补回来，多带的影子去掉 */
+        const m = Uint8Array.from(a, (v, i) => v > .5 || al[i] > .6 && kind !== 'glass' ? 1 : 0), { id, l } = parts(m, W, H), hit = new Float64Array(l.length); for (let i = 0; i < N; i++) if (al[i] > .5) hit[id[i]]++; const reach = grow(t.m, W, H, Math.round(Math.max(W, H) * .05));
+        for (let i = 0; i < N; i++) { const mine = id[i] && hit[id[i]] > l[id[i]].n * .25 && (kind === 'glass' || reach[i] || (kind === 'watch' && nice > .7)); if (kind === 'glass') al[i] = mine ? a[i] : al[i] * a[i]; else al[i] = Math.max(al[i], mine ? a[i] : 0); }
+        if (kind === 'glass') { const hole = parts(Uint8Array.from(al, v => v > .35 ? 0 : 1), W, H); for (let i = 0; i < N; i++) { const b = hole.l[hole.id[i]]; if (b && b.x0 > 0 && b.y0 > 0 && b.x1 < W - 1 && b.y1 < H - 1 && b.n > 60) al[i] = Math.max(al[i], .07); } }
+        if (kind === 'glass') clear(al, W, H);
+      }
+      if (kind !== 'glass') { /* 帽子、表面不会有窟窿 */ const hole = parts(Uint8Array.from(al, v => v > .5 ? 0 : 1), W, H); for (let i = 0; i < N; i++) { const b = hole.l[hole.id[i]]; if (b && b.x0 > 0 && b.y0 > 0 && b.x1 < W - 1 && b.y1 < H - 1 && b.n < big * .3) al[i] = 1; } }
+    }
+    /* 把混进来的底色去掉：已经知道底子是什么颜色，直接算回去 */
+    for (let i = 0; i < N; i++) { const v = al[i]; if (kind === 'glass' && v > .02 && v < .075) D[i * 4] = D[i * 4 + 1] = D[i * 4 + 2] = 250; /* 镜片只留一点反光 */ else if (U && nice > .15 && v > .02 && v < .97) for (let t = 0; t < 3; t++) D[i * 4 + t] = Math.max(0, Math.min(255, (D[i * 4 + t] - (1 - v) * U.B[t][i]) / v)); D[i * 4 + 3] = v * 255; }
+    if (!(U && nice > .15)) defringe(im, W, H); const o = canvas(W, H); o.getContext('2d').putImageData(im, 0, 0); return { cut: o, nice };
+  }
+
   /* 打开网页就在后台把快速版准备好，拍的时候不用等 */
   const warm = () => ask('lite').then(() => true, () => false);
   const has = names => new Promise(ok => { const id = ++n; wait.set(id, [r => ok(!!r[0]), () => ok(false)]); try { worker().postMessage({ id, has: names }); } catch (e) { ok(false); } });
-  return { find, shoes, head, style, canvas, pixels, warm, has };
+  return { find, shoes, small, head, style, canvas, pixels, warm, has };
 })();

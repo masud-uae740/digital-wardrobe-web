@@ -133,13 +133,13 @@ function place(cuts, raw, pose) { /* raw 是校准前的，用来看衣摆有没
 /* ───── 衣柜、票夹 ───── */
 const hit = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (b) fn(b); }; };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.full').hidden = true; render(); });
-$('bCloset').onclick = () => { endFit(); closet(); $('closet').hidden = false; }; $('cAdd').onclick = () => { $('closet').hidden = true; openAdd('home'); }; $('bNew').onclick = () => { endFit(); openAdd('new'); };
+$('bCloset').onclick = () => { endFit(); closet(); $('closet').hidden = false; }; $('cAdd').onclick = () => { $('closet').hidden = true; CT === 'acc' ? openAcc('neck', 'closet') : openAdd('home'); }; $('bNew').onclick = () => { endFit(); openAdd('new'); };
 /* 备份：导出成一个文件。搬家：Claude 里不能下载文件，就复制出一大段文字，到新网址粘贴进去。导入只在不是 Claude 里时有（那时数据存在这台设备上） */
 let mv = null;
 const backupBar = () => {
   if (!Store.db) return '';
-  if (!Store.local) return '<h3>搬到不用登录的新网址</h3><p class="dim">衣服、「现在的我」和借来的造型都会带上。先点「准备」，再点「复制」，到新网址的「衣柜」页点「粘贴搬家数据」。文字很长，只放在你自己的剪贴板里，不会上传。</p>' + (mv && mv.text ? '<textarea id="mvText" class="mv" readonly rows="4">' + esc(mv.text) + '</textarea><div class="row bk"><button class="btn ink" data-bk="mv-copy">复制（' + mv.n + ' 件）</button></div>' : '<div class="row bk"><button class="btn ink" data-bk="mv-make">准备搬家数据</button></div>');
-  return '<h3>备份和搬家</h3><p class="dim">衣服和照片只存在这台设备的浏览器里，没有上传。手机和电脑各存各的；换设备、清浏览器数据之前，先导出一份，在另一边导入。从 Claude 里的旧衣柜搬过来，点「粘贴搬家数据」。</p>' + (mv && mv.mode === 'in' ? '<textarea id="mvText" class="mv" rows="4" placeholder="把复制好的搬家数据粘贴在这里"></textarea><div class="row bk"><button class="btn ink" data-bk="mv-go">导入</button><button class="btn" data-bk="mv-no">不导了</button></div>' : '<div class="row bk"><button class="btn" data-bk="out">导出备份</button><button class="btn" data-bk="in">导入备份</button><button class="btn" data-bk="mv-paste">粘贴搬家数据</button></div>');
+  if (!Store.local) return '<h3>搬到不用登录的新网址</h3><p class="dim">衣服、配饰、发型和你自己的照片都会带上。先点「准备」，再点「复制」，到新网址的「衣柜」页点「粘贴搬家数据」。文字很长，只放在你自己的剪贴板里，不会上传。</p>' + (mv && mv.text ? '<textarea id="mvText" class="mv" readonly rows="4">' + esc(mv.text) + '</textarea><div class="row bk"><button class="btn ink" data-bk="mv-copy">复制（' + mv.n + ' 件）</button></div>' : '<div class="row bk"><button class="btn ink" data-bk="mv-make">准备搬家数据</button></div>');
+  return '<h3>备份和搬家</h3><p class="dim">衣服、配饰和照片只存在这台设备的浏览器里，没有上传。手机和电脑各存各的；换设备、清浏览器数据之前，先导出一份，在另一边导入。从 Claude 里的旧衣柜搬过来，点「粘贴搬家数据」。</p>' + (mv && mv.mode === 'in' ? '<textarea id="mvText" class="mv" rows="4" placeholder="把复制好的搬家数据粘贴在这里"></textarea><div class="row bk"><button class="btn ink" data-bk="mv-go">导入</button><button class="btn" data-bk="mv-no">不导了</button></div>' : '<div class="row bk"><button class="btn" data-bk="out">导出备份</button><button class="btn" data-bk="in">导入备份</button><button class="btn" data-bk="mv-paste">粘贴搬家数据</button></div>');
 };
 async function backup(how) {
   if (how === 'in') return $('bkFile').click();
@@ -164,13 +164,16 @@ $('bkFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !Store.local) return;
   try { const b = await Backup.read(f); await Store.local.put(b.docs, b.files); toast('导入了 ' + b.n + ' 件，正在刷新'); setTimeout(() => location.reload(), 900); } catch (er) { toast('这个文件不是衣柜备份'); }
 };
+let CT = 'wear'; /* 衣柜里看衣服还是看配饰 */
 function closet() {
+  const tab = (v, t, n) => '<button data-ct="' + v + '" aria-pressed="' + (CT === v) + '">' + t + (n ? ' <span class="num">' + n + '</span>' : '') + '</button>', tabs = '<div class="seg what" role="group" aria-label="看哪一类">' + tab('wear', '衣服', S.items.length) + tab('acc', '配饰', GEAR.reduce((n, k) => n + gearOf(k).length, 0)) + '</div>'; $('cAdd').textContent = CT === 'acc' ? '录配饰' : '录家里的衣服';
+  if (CT === 'acc') { $('cBody').innerHTML = tabs + accCloset() + backupBar(); return; }
   const cell = it => '<div class="it"><button class="th hang" data-id="' + it.id + '" aria-label="' + esc(it.name) + '">' + img(it) + (it.rough ? '<i class="soon">待精修</i>' : '') + '</button>' + esc(it.name) + '<button class="chg" data-mod="' + it.id + '" aria-label="' + esc(it.name) + '，改或删">改 / 删</button></div>', nw = S.items.filter(i => i.status === 'new');
-  $('cBody').innerHTML = fineBar() + (nw.length ? '<h3>在试的</h3><div class="grid">' + nw.map(cell).join('') + '</div>' : '') + KINDS.map(k => { const l = S.items.filter(i => i.kind === k && i.status === 'home'); return '<h3>' + KN[k] + ' <span class="num">' + l.length + '</span></h3>' + (l.length ? '<div class="grid">' + l.map(cell).join('') + '</div>' : '<p class="dim">还没有。先录最近一个月穿过的就够。</p>'); }).join('') + backupBar();
+  $('cBody').innerHTML = tabs + fineBar() + (nw.length ? '<h3>在试的</h3><div class="grid">' + nw.map(cell).join('') + '</div>' : '') + KINDS.map(k => { const l = S.items.filter(i => i.kind === k && i.status === 'home'); return '<h3>' + KN[k] + ' <span class="num">' + l.length + '</span></h3>' + (l.length ? '<div class="grid">' + l.map(cell).join('') + '</div>' : '<p class="dim">还没有。先录最近一个月穿过的就够。</p>'); }).join('') + backupBar();
 }
 function arm(b, t, fn) { if (b.dataset.armed) return fn(); b.dataset.armed = 1; const o = b.textContent; b.textContent = t; setTimeout(() => { delete b.dataset.armed; if (b.isConnected) b.textContent = o; }, 3500); }
 function remove(id) { const it = byId(id); if (!it) return; S.items = S.items.filter(i => i !== it); if (S.trying === id) S.trying = null; delete S.pic[id]; S.vs = S.right = null; dropItem(it); }
-hit('cBody', b => { if (b.dataset.bk) return backup(b.dataset.bk); if ('fine' in b.dataset) return polish(); if (b.dataset.mod) return openItem(b.dataset.mod); const it = byId(b.dataset.id); if (!it) return; const t = tryItem(); if (it.status === 'new') { S.trying = it.id; S.vs = null; S.sel[it.kind] = it.id; S.mode = 'all'; } else if (t && t.kind === it.kind) { S.vs = it.id; S.sel[t.kind] = t.id; S.mode = 'half'; } else { S.sel[it.kind] = it.id; if (S.mode === 'half' && !t) { S.hk = it.kind; S.right = it.id; } } $('closet').hidden = true; render(); });
+hit('cBody', b => { const d = b.dataset; if (d.ct) { CT = d.ct; return closet(); } if (d.wear) { wear(Me.list.find(m => m.id === d.wear)); return closet(); } if (d.amod) { $('closet').hidden = true; return editAcc(Me.list.find(m => m.id === d.amod), 'closet'); } if (d.rec) { $('closet').hidden = true; return record(d.rec, 'closet'); } if (b.dataset.bk) return backup(b.dataset.bk); if ('fine' in b.dataset) return polish(); if (b.dataset.mod) return openItem(b.dataset.mod); const it = byId(b.dataset.id); if (!it) return; const t = tryItem(); if (it.status === 'new') { S.trying = it.id; S.vs = null; S.sel[it.kind] = it.id; S.mode = 'all'; } else if (t && t.kind === it.kind) { S.vs = it.id; S.sel[t.kind] = t.id; S.mode = 'half'; } else { S.sel[it.kind] = it.id; if (S.mode === 'half' && !t) { S.hk = it.kind; S.right = it.id; } } $('closet').hidden = true; render(); });
 /* 一件衣服：改名字、改成上衣或裤子、删掉 */
 let I = null; const AUTO = /^(.{2})(长外套|上衣|裤子)\d*$/; /* 自动起的名字，改类别时跟着改 */
 function openItem(id) { const it = byId(id); if (!it) return; I = { id, kind: it.kind }; $('iName').value = it.name; $('iPic').innerHTML = img(it); $('iKind').innerHTML = it.kind === 'shoe' ? '' : '<span>这件是</span>' + kindSeg(it.kind, 'data-to'); const b = $('iDel'); b.textContent = '删掉'; delete b.dataset.armed; b.classList.remove('sure'); $('item').hidden = false; }
@@ -192,7 +195,7 @@ async function recast(it, to) {
 function openCard() {
   const t = tryItem(), v = kept(), n = v.length, b = $('kBody'), num = '<span class="num">' + n + '</span>'; $('kFoot').hidden = !t;
   b.innerHTML = '<p class="big">' + (!n ? t ? esc(t.name) + '还没有配成的' : '还没有定好的' : (t ? esc(t.name) + (n > 1 ? '能' : '只') + '配成 ' : '定好了 ') + num + ' 套') + '</p>' + (n ? '' : '<p class="dim">看到顺眼的一身，点「这套行」，就会收在这里。</p>') + '<div class="cards"></div>';
-  Ticket.list().forEach((s, i) => { const o = unpack(s), f = document.createElement('button'); f.className = 'one'; Ticket.face(s, i + 1, f, 1); f.onclick = () => { KINDS.forEach(k => { if (o[k]) S.sel[k] = o[k].id; }); $('card').hidden = true; go('all'); }; b.lastElementChild.append(f); }); if (!n && t) b.insertAdjacentHTML('beforeend', '<div class="alone">' + img(t) + '</div>'); $('card').hidden = false;
+  Ticket.list().forEach((s, i) => { const o = unpack(s), f = document.createElement('button'); f.className = 'one'; Ticket.face(s, i + 1, f, 1); f.onclick = () => { KINDS.forEach(k => { if (o[k]) S.sel[k] = o[k].id; }); wearSet(s); $('card').hidden = true; go('all'); }; b.lastElementChild.append(f); }); if (!n && t) b.insertAdjacentHTML('beforeend', '<div class="alone">' + img(t) + '</div>'); $('card').hidden = false;
 }
 $('kNo').onclick = e => arm(e.currentTarget, '再点一次，删掉这件', () => { remove(S.trying); $('card').hidden = true; render(); toast('没买，已经拿掉'); });
 $('kYes').onclick = () => { const t = tryItem(); t.status = 'home'; S.trying = null; saveItem(t); S.sel[t.kind] = t.id; S.vs = S.right = null; $('card').hidden = true; render(); toast('放进衣柜了'); };
@@ -200,7 +203,7 @@ $('kYes').onclick = () => { const t = tryItem(); t.status = 'home'; S.trying = n
 /* ───── 录衣服 ───── */
 let A = null;
 function openAdd(mode) { A = { mode, shoe: false }; $('fCam').setAttribute('capture', mode === 'me' ? 'user' : 'environment'); $('aRe').hidden = false; $('add').hidden = false; ask(); }
-const forMe = () => !!A && (A.mode === 'me' || A.mode === 'wrist' || A.mode === 'look');
+const forMe = () => !!A && (A.mode === 'me' || A.mode === 'wrist' || A.mode === 'look' || A.mode === 'acc');
 function ask() {
   if (forMe()) return askMe(); if (A.only) return askShoe();
   const w = A.want || '', W = { '': ['随手拍一张', A.mode === 'new' ? '在试衣间穿上，对着镜子拍就行。' : '半身、全身、平铺都行，上衣和裤子会一起录进去。'], top: ['拍一件上衣', '穿着、平铺、挂着都行。只录上衣，别的不录。'], bottom: ['拍一条裤子', '穿着、平铺、挂着都行。只录裤子，别的不录。'] }[w];
@@ -381,7 +384,7 @@ const up = e => { if (!X || !X.p.delete(e.pointerId)) return; if (X.tool === 'la
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); const p = raw(e), z = Math.exp(-e.deltaY * .0012); X.V.x = p.x + (X.V.x - p.x) * z; X.V.y = p.y + (X.V.y - p.y) * z; X.V.s *= z; paint(); }, { passive: false });
 $('xCancel').onclick = () => { if (X.hand) delete A.cuts[X.k]; $('fix').hidden = true; X = null; };
-$('xOk').onclick = () => { const M = mask(X.cut); if (!M.m.some(Boolean)) return toast(X.k === 'me' ? '都擦掉了，留一点' : '还没圈出衣服'); A.cuts[X.k] = X.cut; (A.hand = A.hand || {})[X.k] = true; if (X.k === 'me') { $('fix').hidden = true; X = null; fitMe(); return tunePage(); } const first = !A.P; $('fix').hidden = true; X = null; results(!first); };
+$('xOk').onclick = () => { const M = mask(X.cut); if (!M.m.some(Boolean)) return toast(X.k === 'me' || X.k === 'acc' && !X.hand ? '都擦掉了，留一点' : X.k === 'acc' ? '还没圈出来' : '还没圈出衣服'); A.cuts[X.k] = X.cut; (A.hand = A.hand || {})[X.k] = true; if (X.k === 'me') { $('fix').hidden = true; X = null; fitMe(); return tunePage(); } if (X.k === 'acc') { $('fix').hidden = true; X = null; fitAcc(); return accPage(); } const first = !A.P; $('fix').hidden = true; X = null; results(!first); };
 
 /* ───── 精修：在外面用快速版抠的，回家用大工具重抠一遍，前后都给看，再决定换不换 ───── */
 let F = null; const rough = () => S.items.filter(i => i.rough && (i.src || S.src[i.photo]));
@@ -546,7 +549,7 @@ function back() { const t = tryItem(); buzz(14); if (S.mode === 'spin') return t
 function keep(btn) {
   if (away()) return back();
   const o = outfit(), it = owner(o), k = key(o), on = kept().includes(k), m = nowMe('head'); if (!it) return;
-  S.items.forEach(i => { const at = (i.outfits || []).indexOf(k); if (i !== it && at >= 0 && on) { i.outfits.splice(at, 1); saveItem(i); } }); const at = (it.outfits = it.outfits || []).indexOf(k); it.wore = (Array.isArray(it.wore) ? it.wore : []).filter(x => x.k !== k); if (at >= 0) it.outfits.splice(at, 1); if (!on) { it.outfits.push(k); it.wore.push({ k, at: Date.now(), me: m ? m.id : '' }); }
+  S.items.forEach(i => { const at = (i.outfits || []).indexOf(k); if (i !== it && at >= 0 && on) { i.outfits.splice(at, 1); saveItem(i); } }); const at = (it.outfits = it.outfits || []).indexOf(k); it.wore = (Array.isArray(it.wore) ? it.wore : []).filter(x => x.k !== k); if (at >= 0) it.outfits.splice(at, 1); if (!on) { it.outfits.push(k); it.wore.push({ k, at: Date.now(), me: m ? m.id : '', ac: allOn().map(x => x.id) }); }
   S.turned++; buzz(14); saveItem(it); render(); if (!on) { Ticket.print(btn, k); render(); } else toast('拿掉了');
 }
 $('keepA').onclick = e => keep(e.currentTarget); $('keepB').onclick = e => keep(e.currentTarget);
@@ -605,7 +608,7 @@ function viewAll() {
   const small = narrow(), wall = $('wall'), box = $('main'), MIN = small ? 40 : 52, room = small ? innerWidth : Math.min(620, box.clientWidth * .5), byH = small ? 1e4 : ((box.clientHeight - 110) / Math.min(rows.length, 5) - 50) * BW / CH * cols.length, gap = 0, W = Math.min(room, Math.max(cols.length * MIN, byH, small ? 0 : Math.min(cols.length, 4) * 84), cols.length * (small ? Math.max(MIN, ($('allSide').clientHeight - 103) * BW / CH) : 116)), cw = Math.max(MIN, (W - gap * (cols.length - 1)) / cols.length), res = rows.length * cols.length > 150 ? Math.min(2, dpr()) : dpr(), cell = small ? Math.max(cw, 46, Math.min(104, room / cols.length)) : cw + 8;
   $('allSide').style.width = small ? '' : Math.max(Math.min(cell * cols.length, room), 360) + 'px';
   booth.show(o); later([o.top, o.bottom, o.shoe, ...withMe()]); $('tapHint').hidden = hinted || !full; $('tags').innerHTML = KINDS.filter(k => o[k]).map(k => '<button data-k="' + k + '" class="t-' + k + '" title="换一' + UNIT[k] + '">' + (isNew(o[k]) ? '<i class="new">新</i>' : '') + esc(o[k].name) + '</button>').join(''); lenses('allLens', o);
-  slip($('allSlip'), o, (k, it) => { S.sel[k] = it.id; render(); }); keepBtn($('keepA')); strip($('allShoes'), ring('shoe'), shoe, pickShoe); $('look').hidden = !full; $('wallBox').hidden = $('keys').hidden = !full; if (!full) { wallSig = ''; return; }
+  slip($('allSlip'), o, (k, it) => { S.sel[k] = it.id; render(); }); keepBtn($('keepA')); gearStrip($('allShoes'), shoe); $('look').hidden = !full; $('wallBox').hidden = $('keys').hidden = !full; if (!full) { wallSig = ''; return; }
   const sig = [S.trying, shoe && shoe.id, Math.round(cw), S.look, rows.map(i => i.id + i.T.s + i.T.x + i.T.y), cols.map(i => i.id + i.T.s + i.T.x + i.T.y)].join();
   if (sig !== wallSig) {
     wallSig = sig; const run = ++wallRun, jobs = []; wall.style.gridTemplateColumns = 'repeat(' + cols.length + ',' + cell + 'px)'; wall.style.setProperty('--cw', cw - 2 + 'px'); wall.className = S.look === 'dots' ? 'dots' : ''; wall.replaceChildren();
@@ -691,7 +694,7 @@ wh.addEventListener('wheel', e => { if (!S.fit) return; e.preventDefault(); cons
 wh.addEventListener('keydown', e => { const m = { ArrowLeft: ['bottom', -1], ArrowRight: ['bottom', 1], ArrowUp: ['top', -1], ArrowDown: ['top', 1] }[e.key]; if (!m || S.fit) return; e.preventDefault(); if (ring(m[0]).length > 1) move(m[0], Math.round(pos[m[0]]) + m[1]); });
 $('rand').onclick = () => {
   const any = l => l[Math.floor(Math.random() * l.length)] || null, was = key(outfit()); let o; for (let i = 0; i < 40; i++) { o = {}; KINDS.forEach(k => { o[k] = isLocked(k) ? tryItem() : any(ring(k)); }); if (!(o.top && o.bottom && check(o)) && key(o) !== was) break; }
-  if (o.shoe) { S.sel.shoe = o.shoe.id; strip($('spinShoes'), ring('shoe'), o.shoe, pickShoe); } ['top', 'bottom'].forEach((k, i) => { const n = ring(k).length; if (isLocked(k) || n < 2) return; const now = Math.round(pos[k]), d = ((ring(k).indexOf(o[k]) - now) % n + n) % n; move(k, now + d + n * (n > 9 ? 1 : 2), 1500 + i * 350, 4); }); run();
+  if (o.shoe) { S.sel.shoe = o.shoe.id; gearStrip($('spinShoes'), o.shoe); } ['top', 'bottom'].forEach((k, i) => { const n = ring(k).length; if (isLocked(k) || n < 2) return; const now = Math.round(pos[k]), d = ((ring(k).indexOf(o[k]) - now) % n + n) % n; move(k, now + d + n * (n > 9 ? 1 : 2), 1500 + i * 350, 4); }); run();
 };
 $('fit').onclick = () => { S.fit = ['bottom', 'top', 'shoe'].find(k => cur(k) && !isNew(cur(k))) || 'top'; const t = tryItem(); if (t) S.fit = t.kind; anims = {}; render(); };
 $('fitKind').onclick = e => { const b = e.target.closest('button'); if (b && (b.dataset.v === 'me' ? headOn() : cur(b.dataset.v))) { S.fit = b.dataset.v; render(); } };
@@ -702,7 +705,7 @@ function endFit() { if (!S.fit) return; KINDS.forEach(k => { const it = cur(k); 
 function viewSpin() {
   const free = !Object.keys(anims).length && !drag; if (free) ['top', 'bottom'].forEach(k => { pos[k] = Math.max(0, ring(k).indexOf(cur(k))); swing[k].p = pos[k]; });
   spinHead();
-  $('fit').hidden = !!S.fit; $('dockRow').hidden = !!S.fit; $('rand').hidden = !!S.fit || !KINDS.some(k => !isLocked(k) && ring(k).length > 1); $('fitbar').hidden = !S.fit; $('fitKind').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.v === 'me' ? !headOn() : !cur(b.dataset.v); b.setAttribute('aria-pressed', b.dataset.v === S.fit); }); strip($('spinShoes'), S.fit ? [] : ring('shoe'), cur('shoe'), pickShoe); wheel(); if (free) label();
+  $('fit').hidden = !!S.fit; $('dockRow').hidden = !!S.fit; $('rand').hidden = !!S.fit || !KINDS.some(k => !isLocked(k) && ring(k).length > 1); $('fitbar').hidden = !S.fit; $('fitKind').querySelectorAll('button').forEach(b => { b.hidden = b.dataset.v === 'me' ? !headOn() : !cur(b.dataset.v); b.setAttribute('aria-pressed', b.dataset.v === S.fit); }); gearStrip($('spinShoes'), cur('shoe')); wheel(); if (free) label();
 }
 
 /* ───── 对半比 ───── */

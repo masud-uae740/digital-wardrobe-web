@@ -64,7 +64,7 @@ nav [aria-selected=true]::before,.cal [aria-pressed=true]::before{background:#ff
 #bar .btn{flex:none;padding:0 12px 4px;font-size:14px}
 #bMe{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:3px;min-width:44px;height:44px;padding:0 9px 4px;font-size:14px;font-weight:500;border-radius:7px;background:var(--key);box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),inset 0 -5px 0 rgba(0,0,0,.12),0 0 0 1px #5d7367,0 4px 0 #6d8477,0 6px 5px rgba(0,0,0,.26);transition:transform .09s,box-shadow .09s}
 #bMe:active{transform:translateY(4px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.1),0 0 0 1px #5d7367,0 1px 1px rgba(0,0,0,.35)}
-#bMe svg{width:18px;height:18px;flex:none;stroke-width:1.9}
+#bMe svg{width:22px;height:22px;flex:none;stroke-width:1.7}#bMeT i{font-style:normal}
 #bMe canvas{width:34px;height:34px;border-radius:5px;margin:0 -4px}
 #note{font-size:13px;padding:5px 14px;color:var(--ink);background:#d9e5dd;text-align:center;border-bottom:1px solid var(--groove)}
 
@@ -250,7 +250,7 @@ main{grid-row:3;position:relative;min-height:0}
 .got .pv{background:var(--paper);border-radius:7px;box-shadow:0 0 0 1px var(--groove);height:min(58vw,260px);display:flex;align-items:center;justify-content:center;padding:12px}.got .pv canvas{max-width:100%;max-height:100%;filter:drop-shadow(0 6px 9px rgba(30,50,40,.28)) drop-shadow(0 1px 1px rgba(0,0,0,.3));animation:up .42s cubic-bezier(.22,.8,.25,1)}
 @keyframes up{from{opacity:0;transform:translateY(-10px)}}
 .got.off .pv{opacity:.35}
-.got input[type=text],#iName{width:100%;height:44px;border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--groove),inset 0 2px 3px rgba(0,0,0,.12);padding:0 10px;font:inherit;font-size:16px;font-weight:500;color:inherit}
+.got input[type=text],#iName,#iAcc{width:100%;height:44px;border:0;border-radius:6px;background:#fff;box-shadow:inset 0 0 0 1px var(--groove),inset 0 2px 3px rgba(0,0,0,.12);padding:0 10px;font:inherit;font-size:16px;font-weight:500;color:inherit}
 .got .r{display:flex;align-items:center;gap:10px;min-height:44px}
 .cal{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 14px}.cal button{flex:none;display:flex;align-items:center;gap:8px}
 .work{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--desk);overflow:hidden}.work canvas{display:block;touch-action:none;background:var(--paper)}
@@ -289,7 +289,7 @@ main{grid-row:3;position:relative;min-height:0}
 #tune{touch-action:none;cursor:grab;background:var(--paper);border-radius:7px;box-shadow:0 0 0 1px var(--groove);overflow:hidden;display:flex;justify-content:center;user-select:none;-webkit-user-select:none}
 #tune canvas{width:100%;height:min(46dvh,420px)}
 #tune.tall canvas{height:min(54dvh,520px)}
-.it .th[data-wear],.it .th[data-use]{height:auto;padding:0;box-shadow:0 0 0 1px var(--groove);overflow:hidden}.it .th[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--red)}.it .row{gap:14px}
+.it .th[data-use]{height:auto;padding:0;box-shadow:0 0 0 1px var(--groove);overflow:hidden}.it .th[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--red)}.it .row{gap:14px}
 #tune.round{background:none;overflow:visible;box-shadow:none}
 #tune.round canvas{width:min(74vw,46dvh);height:min(74vw,46dvh);border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
 .tl{margin-top:14px}.tl .btn{min-width:48px}
@@ -300,10 +300,20 @@ main{grid-row:3;position:relative;min-height:0}
 #zPic.wrist{border-radius:50%;border:18px solid var(--ink)}
 #zName{font-weight:600;font-size:17px;margin:0}
 .nearb .row{justify-content:center}
+/* 发型和配饰 */
+.th.hr img{object-fit:cover;object-position:50% 0}.th.add{color:var(--ink2);font-size:20px;display:grid;place-items:center;padding:0;position:sticky;right:0;z-index:2;background:#f0f2ed;box-shadow:-1px 0 0 var(--rule),-6px 0 7px -4px rgba(30,50,40,.22)}.gr .th.add{position:static;background:none;box-shadow:none}.strip .th.add.txt{width:50px;border-right:0;font-size:14px;font-weight:500;color:var(--ink)}.th.add.wide{width:auto!important;min-width:84px;padding:0 14px;font-size:14px;font-weight:500;color:var(--ink)}
+.gp{flex:none;align-self:stretch;width:7px;background:var(--deck);border-right:1px solid var(--rule);box-shadow:inset 1px 0 2px rgba(0,0,0,.12)}
+.mine .mv,.dress .mv{border:0;padding:0}.dress .mv{position:sticky;top:-1px;z-index:3;display:grid;justify-items:center;background:var(--paper);border-radius:7px;box-shadow:0 0 0 1px var(--groove);overflow:hidden}
+#mPic{width:100%;height:min(38dvh,360px)}#mWrist{position:absolute;right:12px;bottom:12px;width:92px;height:92px;border-radius:50%;border:5px solid var(--ink);box-shadow:0 0 0 2px #fff,0 0 0 3px #5d7367}
+.rows{border-top:1px solid var(--rule);margin-bottom:6px}.gr{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;border-bottom:1px solid var(--rule)}.gr>span{font-size:14px;font-weight:500}.gr .strip{border-left:1px solid var(--rule)}.gr .th{height:58px;width:58px}
+.it .th.hang[data-wear][aria-pressed=true]{background:#fff;box-shadow:0 0 0 1px var(--groove),inset 0 -4px 0 var(--red)}
+#zGear{max-width:100%;background:#f0f2ed;border-radius:7px;box-shadow:inset 0 0 0 1px var(--groove)}#zGear .th:last-child{border:0}
 /* 拍照小提示（tips.js）跟着这里的样子 */
 .full .tp-pic{border-radius:7px;box-shadow:0 0 0 1px var(--groove)}.full .tp li b{font-weight:500}.full .tp [aria-current=true] b{font-weight:600}
 #toast{position:fixed;z-index:60;left:50%;bottom:90px;transform:translateX(-50%);width:max-content;background:var(--dark);color:#fff;border-radius:7px;box-shadow:0 0 0 1px #0f1713,0 5px 14px rgba(20,35,28,.4);padding:9px 16px;font-size:14px;max-width:86vw;pointer-events:none}
 
+@media (max-width:859px){#bMe{min-width:46px;padding:0 7px 4px}#bMe.has{gap:5px}#bMe canvas{margin:0 0 0 -3px}#bMe svg{display:none!important}#bMeT{display:grid;font-size:13px;line-height:1.16;text-align:center}}
+@media (max-width:399px){#bMe canvas{display:none}}
 @media (max-width:379px){#all:not(.part){grid-template-columns:minmax(0,1fr) 114px}.mod{padding-left:9px;padding-right:6px}.roll{grid-template-columns:40px minmax(0,1fr);gap:6px}#bar{gap:6px;padding-left:8px;padding-right:8px}#bar .btn{padding:0 9px 4px}#now img{display:none}.tools2{gap:8px;padding:10px 8px}}
 @media (max-width:859px) and (max-height:720px){#wall .c>span{width:26px;height:26px;margin:2px 0 7px}#half .more{display:none}.roll p b{-webkit-line-clamp:2}.dock .th{height:54px}.tally p{padding:8px 12px 7px}#half h1{padding:6px 14px}.tools2{padding:8px 12px 10px;min-height:60px}nav{padding-top:7px;padding-bottom:calc(11px + env(safe-area-inset-bottom,0px))}nav button{min-height:46px}}
 @media (max-width:859px){#half.home .more{display:none}#half.home .th{height:52px;width:52px}#hk button{padding:0 9px}}
@@ -329,6 +339,7 @@ main{grid-row:3;position:relative;min-height:0}
   .dock .strip{flex-wrap:wrap;max-height:190px;overflow-y:auto}.dock .strip .th{border-bottom:1px solid var(--rule)}
   .tools2{padding:18px 24px 28px}
   .lens{right:28px;top:22px;gap:14px}.lens canvas{width:120px;height:120px}
+  .dress{display:grid;grid-template-columns:330px minmax(0,1fr);gap:26px;align-items:start}#mPic{height:min(52dvh,400px)}.dress .side>.dim{margin-top:4px}
   .mine{grid-template-columns:300px minmax(0,1fr);gap:24px}.mine.wr{grid-template-columns:150px minmax(0,1fr)}.mine.wr .mv canvas{width:150px;height:150px}
   .sc{padding-left:max(18px,calc(50% - 392px));padding-right:max(18px,calc(50% - 392px))}.grid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}.it .th{height:190px}
   #start .txt{padding:26px 20px 40px}
@@ -382,7 +393,7 @@ main{grid-row:3;position:relative;min-height:0}
 </style>
 </head>
 <body>
-<header id="bar"><button id="now"></button><button id="bMe" aria-label="加上现在的我"><canvas hidden></canvas><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="8.4" r="4.2"/><path d="M4 20.6c.7-4.4 3.8-6.3 8-6.3s7.3 1.9 8 6.3" stroke-linecap="round"/></svg><span id="bMeT">我</span></button><button class="btn" id="bCloset">衣柜</button><button class="btn ink" id="bNew">试新衣服</button></header>
+<header id="bar"><button id="now"></button><button id="bMe" aria-label="发型和配饰"><canvas hidden></canvas><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="6.6" cy="13" r="3.9"/><circle cx="17.4" cy="13" r="3.9"/><path d="M10.4 12.2c1-.9 2.200-.9 3.200 0M2.800 12l1.900-6.300 1.900-.5M21.200 12l-1.900-6.300-1.900-.5" stroke-linecap="round"/></svg><span id="bMeT"><i>发型</i><i>配饰</i></span></button><button class="btn" id="bCloset">衣柜</button><button class="btn ink" id="bNew">试新衣服</button></header>
 <div id="note" role="status" hidden></div>
 <input type="file" id="bkFile" accept=".json,application/json" hidden>
 
@@ -402,7 +413,7 @@ main{grid-row:3;position:relative;min-height:0}
       <div class="mod roll" id="rollB"></div>
       <div class="mod" id="goBox"><span class="well"><button class="go" id="keepA">这套行</button></span><i class="slot" aria-hidden="true"></i></div></div>
     <div id="allSide">
-      <div id="allTop"><div class="strip" id="allShoes" aria-label="换鞋"></div><div class="seg" id="look"><button data-v="fig" aria-pressed="true">看人</button><button data-v="dots" aria-pressed="false">看颜色</button></div></div>
+      <div id="allTop"><div class="strip" id="allShoes" aria-label="换鞋和配饰"></div><div class="seg" id="look"><button data-v="fig" aria-pressed="true">看人</button><button data-v="dots" aria-pressed="false">看颜色</button></div></div>
       <div id="wallBox"><div id="wall"></div></div>
       <div class="key" id="keys"><span class="k1"><i class="new">新</i>新衣服</span><span>淡掉的，配色别扭</span><span class="k3">你说过行</span></div>
       <div id="tray"><p></p><div></div></div>
@@ -412,7 +423,7 @@ main{grid-row:3;position:relative;min-height:0}
   <section class="view" id="spin" hidden aria-label="转着配">
     <div class="say"><h1 id="spinH"></h1><div id="spinSlip" aria-live="polite"></div></div>
     <div class="fig" id="wheel" tabindex="0" aria-label="搭配转架，左右方向键换裤子，上下方向键换上衣"><canvas id="spinC"></canvas><div class="lens" id="spinLens" hidden><button data-v="neck" aria-label="近看领口"><canvas></canvas></button><button data-v="wrist" aria-label="近看手腕"><canvas></canvas></button></div></div>
-    <div class="dock deck"><i class="slot" aria-hidden="true"></i><span class="well"><button class="go" id="keepB">这套行</button></span><p id="names"></p><div class="strip" id="spinShoes" aria-label="换鞋"></div>
+    <div class="dock deck"><i class="slot" aria-hidden="true"></i><span class="well"><button class="go" id="keepB">这套行</button></span><p id="names"></p><div class="strip" id="spinShoes" aria-label="换鞋和配饰"></div>
       <div class="row" id="dockRow"><button class="btn" id="rand">随便转</button><button class="btn" id="fit">调大小</button></div>
       <div id="fitbar" hidden><div class="seg" id="fitKind"><button data-v="top">上衣</button><button data-v="bottom">裤子</button><button data-v="shoe">鞋</button><button data-v="me">头</button></div><button class="btn" id="fminus" aria-label="缩小">−</button><button class="btn" id="fplus" aria-label="放大">＋</button><button class="btn ink" id="fitok">好了</button></div></div>
   </section>
@@ -460,13 +471,13 @@ main{grid-row:3;position:relative;min-height:0}
   <div class="hd"><button class="link" data-close>返回</button><h2>票夹</h2><span></span></div>
   <div class="sc" id="kBody"></div><div class="ft" id="kFoot"><button class="btn" id="kNo">不买了</button><button class="btn ink" id="kYes">买了，放进衣柜</button></div>
 </div></section>
-<section class="full" id="me" role="dialog" aria-modal="true" hidden aria-label="现在的我"><div class="in">
-  <div class="hd"><button class="link" data-close>返回</button><h2>现在的我</h2><span></span></div>
+<section class="full" id="me" role="dialog" aria-modal="true" hidden aria-label="发型和配饰"><div class="in">
+  <div class="hd"><button class="link" data-close>返回</button><h2>发型和配饰</h2><span></span></div>
   <div class="sc" id="mBody"></div>
 </div></section>
 <section class="full" id="near" role="dialog" aria-modal="true" hidden aria-label="近看"><div class="in">
   <div class="hd"><button class="link" data-close>返回</button><h2>近看</h2><span></span></div>
-  <div class="sc nearb"><div class="seg" id="zSeg"><button data-v="neck">领口</button><button data-v="wrist">手腕</button></div><canvas id="zPic"></canvas><p id="zName"></p><div class="row"><button class="btn" id="zPrev">上一件</button><button class="btn" id="zNext">下一件</button><button class="btn ink" id="zUse">就看这件</button></div></div>
+  <div class="sc nearb"><div class="seg" id="zSeg"></div><canvas id="zPic"></canvas><div class="strip" id="zGear" aria-label="换配饰"></div><p id="zName"></p><div class="row"><button class="btn" id="zPrev">上一件</button><button class="btn" id="zNext">下一件</button><button class="btn ink" id="zUse">就看这件</button></div></div>
 </div></section>
 <div id="toast" role="status" hidden></div>
 <script src="store.js"></script>
