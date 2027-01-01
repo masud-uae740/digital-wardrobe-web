@@ -94,7 +94,7 @@ function runs(M, y) { const o = []; let a = -1; for (let x = 0; x <= M.W; x++) {
 function bbox(M) { let x0 = M.W, x1 = 0, y0 = M.H, y1 = 0; for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (M.m[y * M.W + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, x1: x1 + 1, y0, y1: y1 + 1 }; }
 const ends = (M, y) => { const r = runs(M, Math.min(M.H - 1, Math.max(0, Math.round(y)))); return r.length ? [r[0][0], r[r.length - 1][1]] : null; };
 function survey(kind, cut) {
-  const M = mask(cut), b = bbox(M), k = M.k, o = { k, b, cut: b.y1 >= M.H - 2, side: b.x0 <= 1 || b.x1 >= M.W - 1 };
+  const M = mask(cut), b = bbox(M), k = M.k, o = { k, b, cut: b.y1 >= M.H - 2, side: b.x0 <= 1 || b.x1 >= M.W - 1, tall: (b.y1 - b.y0) / k, lip: b.y0 < 2 /* 顶到照片上边 */ };
   if (kind === 'top') {
     let w = (b.x1 - b.x0) * .75, y = 0, e; for (let i = 0; i < 5; i++) { y = Math.min(b.y1 - 2, b.y0 + .28 * w); e = ends(M, y) || [b.x0, b.x1]; w = e[1] - e[0]; }
     const cx = (e[0] + e[1]) / 2, hs = []; for (let x = Math.round(cx - w * .16); x < cx + w * .16; x++) for (let q = b.y1 - 1; q > b.y0; q--) if (M.m[q * M.W + x]) { hs.push(q); break; }
@@ -115,9 +115,18 @@ function survey(kind, cut) {
   const feet = [[b.x0, mid], [mid, b.x1]].map(([u, v]) => { let y0 = 1e9, y1 = 0; for (let y = b.y0; y < b.y1; y++) { let n = 0; for (let x = Math.round(u); x < v; x++) n += M.m[y * M.W + x]; if (n > 1) { y0 = Math.min(y0, y); y1 = y; } } let s = 0, n = 0; for (let y = y0; y < y0 + (y1 - y0) * .3; y++) for (let x = Math.round(u); x < v; x++) if (M.m[y * M.W + x]) { s += x; n++; } return { u: u / k, v: v / k, x: (n ? s / n : (u + v) / 2) / k, t: y0 / k, b: (y1 + 1) / k }; });
   return Object.assign(o, { mid: mid / k, feet, cx: (b.x0 + b.x1) / 2 / k, w: (b.x1 - b.x0) / k });
 }
+/* 只露出一点边的衣服量不出真的肩宽、胯宽，拿来算大小会把整身放大好几倍。这里挑出能用来量的上衣和裤子 */
+function gauge(t, b) {
+  if (!t || !b) return [t, b];
+  const thin = b.cut && b.tall < b.w * .5; /* 裤子只露出裤腰 */
+  if (t.lip && !thin) return [null, b]; /* 上衣顶到照片上边：肩膀没拍进来 */
+  if (thin && !t.lip) return [t, null];
+  const r = (SHW / t.w) / (HIPW / b.w); /* 两边估出来差得离谱：偏大的那边多半只是一小块 */
+  return r > 1.8 ? [null, b] : r < .55 ? [t, null] : [t, b];
+}
 /* 能看到脚就按肩到脚定大小，比例最真；看不到就按肩宽、胯宽估。同一张照片里的衣服用同一个比例 */
-function place(cuts, raw, pose) { /* raw 是校准前的，用来看衣摆有没有被照片切掉 */
-  const q = {}; for (const k in cuts) { q[k] = survey(k, cuts[k]); if (raw && raw !== cuts) q[k].cut = survey(k, raw[k]).cut; } const t = q.top, b = q.bottom, f = q.shoe, sT = t && SHW / t.w, sB = b && HIPW / b.w, est = t && b ? (sT + sB) / 2 : sT || sB || (pose && !pose.side ? (pose.one ? 64 : 132) : 150) / f.w;
+function place(cuts, raw, pose) { /* raw 是校准前的，用来看衣服有没有被照片切掉 */
+  const q = {}; for (const k in cuts) { q[k] = survey(k, cuts[k]); if (raw && raw !== cuts) { const r = survey(k, raw[k]); q[k].cut = r.cut; q[k].lip = r.lip; } } const [t, b] = gauge(q.top, q.bottom), f = q.shoe, sT = t && SHW / t.w, sB = b && HIPW / b.w, est = t && b ? (sT + sB) / 2 : sT || sB || (pose && !pose.side ? (pose.one ? 64 : 132) : 150) / f.w;
   const hem = b && Math.max(b.legs[0].y, b.legs[1].y), long = b && !b.cut && hem - b.topY > b.w * 1.9, foot = f && Math.max(f.feet[0].b, f.feet[1].b), fair = v => v > est * .7 && v < est * 1.45; let s = est;
   if (t && f && fair((FLY - SHY) / (foot - t.y))) s = (FLY - SHY) / (foot - t.y); else if (t && long && fair((ANK - SHY) / (hem - t.y))) s = (ANK - SHY) / (hem - t.y);
   const ax0 = (t || b || f).cx, [py, Y] = t ? [t.y, SHY] : f ? [foot, FLY] : long ? [hem, ANK] : [b.topY, WAY];
@@ -126,7 +135,8 @@ function place(cuts, raw, pose) { /* raw 是校准前的，用来看衣摆有没
     const c = Seg.canvas(w, h); c.getContext('2d').drawImage(cuts[k], -x0, -y0);
     const an = k === 'top' ? { hem: v.hem - y0 } : k === 'bottom' ? { top: v.topY - y0, legs: v.legs.map(p => ({ x: p.x - x0, y: p.y - y0 })) } : { mid: v.mid - x0, feet: v.feet.map(p => ({ u: p.u - x0, v: p.v - x0, x: p.x - x0, t: p.t - y0, b: p.b - y0 })) };
     if (pose) { an.side = pose.side; an.front = !pose.side; an.one = pose.one; }
-    out[k] = { cut: c, w, h, T: { s, x: CX - (ax0 - x0) * s, y: Y - (py - y0) * s }, an, part: k !== 'shoe' && v.cut };
+    const peek = k === 'top' && v.lip && !!q.bottom && v.tall < q.bottom.w * 1.2; /* 拍裤子时带进来的一截上衣 */
+    out[k] = { cut: c, w, h, T: { s, x: CX - (ax0 - x0) * s, y: Y - (py - y0) * s }, an, peek, part: peek || k !== 'shoe' && v.cut };
   } return out;
 }
 
@@ -329,7 +339,7 @@ const kindSeg = (k, at) => '<div class="seg two2" role="group" aria-label="这�
 async function results(keep) {
   const now = A; if (!now.flat && $('bt')) { $('bt').textContent = '正在扶正、调匀光线'; $('bp').removeAttribute('value'); } $('aNext').disabled = true; const C = await level(); $('aNext').disabled = false; if (A !== now) return;
   const P = place(C, A.cuts, A.only && Object.assign(Pose.now(A.pose), { one: false })), ks = KINDS.filter(k => P[k]); A.P = P; A.raw = A.raw || {};
-  if (!keep) { A.names = {}; A.on = {}; A.cal = null; A.pick = ks[0]; ks.forEach(k => A.on[k] = A.mode === 'home' ? !P[k].part || ks.length === 1 : k === A.pick); }
+  if (!keep) { A.names = {}; A.on = {}; A.cal = null; A.pick = ks.find(k => !P[k].peek) || ks[0]; ks.forEach(k => A.on[k] = A.mode === 'home' ? !P[k].part || ks.length === 1 : k === A.pick); if (!ks.some(k => A.on[k])) A.on[A.pick] = true; }
   ks.forEach(k => { if (A.on[k] == null) A.on[k] = true; P[k].colors = colorsOf(P[k].cut); }); if (!P[A.pick]) A.pick = ks[0]; tint(); show();
 }
 const auto = (k, p) => { const b = cname(p.colors[0]) + (k === 'top' && (p.an.hem * p.T.s + p.T.y) > 520 ? '长外套' : KN[k]); let t = b, i = 2; while (S.items.some(x => !x.demo && x.name === t)) t = b + i++; return t; };
@@ -346,7 +356,7 @@ function show() {
   const P = A.P, ks = KINDS.filter(k => P[k]), nw = A.mode === 'new', b = $('aBody'), o = A.pick === 'top' ? 'bottom' : 'top', refs = nw && P[o] ? S.items.filter(i => i.kind === o && i.status === 'home' && !i.demo) : [];
   b.innerHTML = '<p class="big">找到了' + ks.map(k => KN[k]).join('、') + '</p>' + oneNote() + levelNote() + ks.map(k => { const p = P[k], c = (nw && k === A.pick ? p.shown : p.colors)[0], on = A.on[k];
     return '<div class="got' + (on ? '' : ' off') + '"><div class="pv" data-pv="' + k + '"></div><div><input type="text" data-n="' + k + '" maxlength="16" aria-label="' + KN[k] + '的名字" value="' + esc(A.names[k] || auto(k, { colors: [c], an: p.an, T: p.T })) + '"><div class="r"><span class="sw" style="background:' + c + '"></span><button class="link" data-fix="' + k + '">修一下</button></div>' +
-      (k === 'shoe' ? '' : kindSeg(k, 'data-is')) + (p.part ? '<div class="dim">' + (k === 'top' ? '下摆' : '裤脚') + '没拍全，长短会不准</div>' : '') + '<label class="chk"><input type="checkbox" data-on="' + k + '"' + (on ? ' checked' : '') + '>' + (nw ? (k === A.pick ? '这件是新的' : '也录进衣柜') : '录这件') + '</label></div></div>'; }).join('') +
+      (k === 'shoe' ? '' : kindSeg(k, 'data-is')) + (p.peek ? '<div class="dim">只拍到下面一截，默认不录</div>' : p.part ? '<div class="dim">' + (k === 'top' ? '下摆' : '裤脚') + '没拍全，长短会不准</div>' : '') + '<label class="chk"><input type="checkbox" data-on="' + k + '"' + (on ? ' checked' : '') + '>' + (nw ? (k === A.pick ? '这件是新的' : '也录进衣柜') : '录这件') + '</label></div></div>'; }).join('') +
     (nw && ks.filter(k => k !== 'shoe').length > 1 ? '<h3>哪件是新的</h3><div class="cal">' + ks.map(k => '<button data-pick="' + k + '" aria-pressed="' + (k === A.pick) + '">' + KN[k] + '</button>').join('') + '</div>' : '') +
     (refs.length ? '<h3>身上这' + (o === 'top' ? '件上衣' : '条裤子') + '，家里录过吗？选了能校准颜色</h3><div class="cal"><button data-cal="" aria-pressed="' + !A.cal + '">没录过</button>' + refs.map(i => '<button data-cal="' + i.id + '" aria-pressed="' + (A.cal === i.id) + '"><span class="sw" style="background:' + i.colors[0] + '"></span>' + esc(i.name) + '</button>').join('') + '</div>' : '');
   ks.forEach(k => { const c = document.createElement('canvas'), s = nw && k === A.pick ? P[k].show : P[k].cut; c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); b.querySelector('[data-pv=' + k + ']').append(c); });
