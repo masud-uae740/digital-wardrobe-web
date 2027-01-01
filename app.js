@@ -598,7 +598,7 @@ function needle(t) {
 
 /* ───── 看全部 ───── */
 function step(k, n) { const l = ring(k); if (l.length < 2) return toast(KN[k] + '只录了一' + UNIT[k]); S.sel[k] = l[(l.indexOf(cur(k)) + n + l.length) % l.length].id; S.dk = k; S.turned++; seenHint(); render(); }
-const booth = Booth($('allFig'), { head: () => headOn() ? 46 : 28, foot: 10, alive: () => S.mode === 'all' && !$('all').hidden, locked: isLocked, tap: (k, n) => n ? step(k, n) : toast('正在试这件，拨滚轮能换') });
+const booth = Booth($('allFig'), { head: () => document.body.classList.contains('fx') ? 22 : headOn() ? 46 : 28, foot: () => document.body.classList.contains('fx') ? 24 : 10, alive: () => S.mode === 'all' && !$('all').hidden, locked: isLocked, tap: (k, n) => document.body.classList.contains('fx') ? booth.sway(k) : n ? step(k, n) : toast('正在试这件，拨滚轮能换') });
 /* 第一次告诉他衣服可以直接点，换过一次就不再说 */
 let hinted = (() => { try { return localStorage.getItem('closet-tapped') === '1'; } catch (e) { return false; } })();
 function seenHint() { if (hinted) return; hinted = true; $('tapHint').hidden = true; try { localStorage.setItem('closet-tapped', '1'); } catch (e) { /* 存不了就下次再说一遍 */ } }
@@ -661,7 +661,7 @@ function wheel() {
   const place = (kind, d, c, clip, fade, under) => { g.save(); base(); const p = kind === 'top' ? PT : PB; g.translate(260, p); g.rotate((kind === 'top' ? -1 : 1) * d * STEP[kind]); g.translate(-260, -p); if (clip) waist(g, clip); g.globalAlpha = fade; if (kind === 'top') { g.globalAlpha = fade * (headOn() ? Math.min(1, Math.max(0, Math.abs(d) * 2.4 - .2)) : 1); g.strokeStyle = '#74847b'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(260, 12); g.lineTo(260, 56); g.moveTo(232, 76); g.lineTo(260, 54); g.lineTo(288, 76); g.stroke(); g.globalAlpha = fade; } const w = swing[kind].x; if (under) { const h = shade(c, k); g.drawImage(h.c, h.x + w * .4, h.y, h.w, h.h); } else if (w) cloth(g, c, k, ...(kind === 'top' ? [90, 520] : [380, 820]), n => w * Math.pow(n, 1.5)); else g.drawImage(c.c, SX, 0, SW, VH); g.restore(); };
   const lay = kind => { const l = ring(kind), n = l.length, lim = Math.min(n / 2 + .01, a.w / a.s / 520 + 1.2); return l.map((it, i) => { let d = ((i - pos[kind]) % n + n) % n; if (d > n / 2) d -= n; return { it, d }; }).filter(x => Math.abs(x.d) <= lim).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)); };
   const sid = shoe ? shoe.id : '', legs = x => { const up = lift(T, x.it); return sprite([x.it.id, sid, Math.round(up)].join(), k, [x.it, shoe], q => drawLegs(q, x.it, shoe, up)); }, coat = x => sprite(x.it.id, k, [x.it], q => drawTop(q, x.it, k)), tr = tryItem(), show = (kind, d) => { const see = Math.max(.42, 1 - Math.abs(d) * .58); if (!tr || tr.kind !== kind || Math.abs(d) <= .5) return see; const l = ring(kind), n = l.length, q = (((pos[kind] - l.indexOf(tr)) % n) + n) % n, held = Math.max(0, 1 - Math.min(q, n - q) * 2.5); return see + (.2 - see) * held; };
-  const U = lay('top'), D = lay('bottom'); U.slice(0, -1).forEach(x => place('top', x.d, coat(x), null, show('top', x.d))); D.slice(0, -1).forEach(x => place('bottom', x.d, legs(x), null, show('bottom', x.d)));
+  const U = lay('top'), D = lay('bottom'), FX = document.body.classList.contains('fx'); (FX ? [] : U.slice(0, -1)).forEach(x => place('top', x.d, coat(x), null, show('top', x.d))); (FX ? [] : D.slice(0, -1)).forEach(x => place('bottom', x.d, legs(x), null, show('bottom', x.d)));
   /* 正中间这一身才有影子，先把影子铺在后面 */ if (D.length) place('bottom', D[D.length - 1].d, legs(D[D.length - 1]), T, 1, true); if (U.length) place('top', U[U.length - 1].d, coat(U[U.length - 1]), null, 1, true); base(); if (D.length) { const b = D[D.length - 1]; place('bottom', b.d, legs(b), T, 1); } else ghost(g, 'bottom', a.s); base();
   /* 头不跟着转：换上衣时，领口中间在前后两件之间慢慢过渡 */
   let nx = CX; if (headOn()) { const u = U[U.length - 1], l = ring('top'), v = u && l[(l.indexOf(u.it) + (u.d > 0 ? -1 : 1) + l.length) % l.length], q = u ? Math.min(.5, Math.abs(u.d)) : 0; if (u) nx = neckX(u.it) * (1 - q) + neckX(v) * q; drawHead(g, { top: T, turn: q }, k, nx); later(withMe()); }
@@ -681,7 +681,7 @@ function turnTo(k, it) { if (k === 'shoe') return pickShoe(it); const n = ring(k
 const spot = e => { const r = $('spinC').getBoundingClientRect(), s = Math.min((r.height - 46) / BH, r.width / BW); return { s, x: (e.clientX - r.left - r.width / 2) / s + 260, y: (e.clientY - r.top - (r.height - BH * s) / 2 - 9) / s + BY }; };
 const wh = $('wheel'), pts = new Map(); let pin = 0;
 const fitItem = () => S.fit === 'me' ? headOn() : cur(S.fit), scaleFit = (z, x, y) => { const T = fitItem().T; z = Math.min(5, Math.max(.05, T.s * z)) / T.s; T.x = x + (T.x - x) * z; T.y = y + (T.y - y) * z; T.s *= z; };
-wh.addEventListener('pointerdown', e => {
+wh.addEventListener('pointerdown', e => { if (document.body.classList.contains('fx')) return;
   if (e.target.closest('button')) return; const p = spot(e);
   if (S.fit) { wh.setPointerCapture(e.pointerId); pts.set(e.pointerId, p); if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = Math.hypot(a.x - b.x, a.y - b.y); } return; }
   const T = at('top'), k = p.y < (T ? Math.min(600, hemY(T)) : 340) ? 'top' : 'bottom'; if (ring(k).length < 2) return toast(ring(k).length ? KN[k] + '只录了一' + UNIT[k] : '还没录' + KN[k]);
@@ -789,3 +789,33 @@ addEventListener('hashchange', () => { const m = location.hash.slice(1); if (VIE
 if (VIEWS[location.hash.slice(1)]) S.mode = location.hash.slice(1);
 new ResizeObserver(() => { if (S.items.length) render(); }).observe($('main'));
 meInit(); boot();
+
+/* ───── 只看这一套：周围的界面暂时移开，衣服放到最大 ───── */
+(() => {
+  const B = document.body, ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  let back = null;
+  const btn = document.createElement('button'); btn.id = 'fxB'; btn.type = 'button'; B.append(btn);
+  const fx = () => B.classList.contains('fx');
+  function set(on, fromPop) {
+    if (on === fx() || (on && $('main').querySelector('.view:not([hidden])').id === 'start')) return;
+    if (on) back = document.activeElement; B.classList.toggle('fx', on); btn.innerHTML = on ? OFF : ON; btn.setAttribute('aria-label', on ? '退出，回到衣柜' : '只看这一套'); btn.title = btn.getAttribute('aria-label');
+    if (on) { try { history.pushState({ fx: 1 }, ''); } catch (e) { /* 存不了就算了 */ } const r = document.documentElement.requestFullscreen; if (r && matchMedia('(pointer:coarse)').matches) try { r.call(document.documentElement).catch(() => {}); } catch (e) { /* 进不了全屏也行，只是浏览器的栏还在 */ } }
+    else { if (!fromPop && history.state && history.state.fx) history.back(); if (document.fullscreenElement) try { document.exitFullscreen(); } catch (e) { /* */ } if (back && back.focus) back.focus(); }
+    toast_off(); btn.style.right = btn.style.bottom = ''; render();
+  }
+  const toast_off = () => { $('toast').hidden = true; };
+  btn.onclick = () => set(!fx());
+  /* 平时按钮贴在大图的右下角，不挡衣服 */
+  function place() {
+    const v = $('main').querySelector('.view:not([hidden])'), f = v && v.querySelector('.fig'); if (fx() || !f || !f.offsetWidth || v.id === 'start') { btn.style.left = btn.style.top = ''; btn.hidden = !fx() && (!f || v.id === 'start'); return; }
+    const r = f.getBoundingClientRect(); btn.hidden = false; btn.style.left = Math.round(r.right - 56) + 'px'; btn.style.top = Math.round(r.bottom - 56) + 'px'; btn.style.right = btn.style.bottom = 'auto';
+  }
+  const R = render; render = function () { R.apply(this, arguments); place(); }; new ResizeObserver(place).observe($('main')); btn.innerHTML = ON; btn.setAttribute('aria-label', '只看这一套'); btn.title = '只看这一套'; btn.hidden = true; place(); new ResizeObserver(() => booth.kick()).observe($('booth'));
+  addEventListener('popstate', () => { if (fx()) set(false, true); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && fx()) set(false); });
+  /* 两指张开进去，捏回来出来 */
+  let d0 = 0; const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  $('main').addEventListener('touchstart', e => { d0 = e.touches.length === 2 ? dist(e.touches) : 0; }, { passive: true });
+  $('main').addEventListener('touchmove', e => { if (!d0 || e.touches.length !== 2) return; const r = dist(e.touches) / d0; if (!fx() && r > 1.3) { d0 = 0; set(true); } else if (fx() && r < .72) { d0 = 0; set(false); } }, { passive: true });
+  window.Focus = { set, get on() { return fx(); } };
+})();
