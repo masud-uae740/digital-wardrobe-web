@@ -73,7 +73,7 @@ function Booth(canvas, { head = 44, foot = 20, alive, tap, locked }) {
   }
   function draw(now) {
     raf = 0; if (!cur || !alive()) { slots = {}; held = zoom = null; return; } const d = dpr(), w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const W = Math.round(w * d), H = Math.round(h * d); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    const g = pen(canvas), s = Math.min((h - (head.call ? head() : head) - foot) / (FLOOR - crown()), w / BW), k = s * d, ox = Math.round(W / 2 - CX * k), oy = Math.round((h - foot) * d - FLOOR * k); V = { s, w, h, ox: ox / d, oy: oy / d }; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    const g = pen(canvas), fo = foot.call ? foot() : foot, s = Math.min((h - (head.call ? head() : head) - fo) / (FLOOR - crown()), w / BW), k = s * d, ox = Math.round(W / 2 - CX * k), oy = Math.round((h - fo) * d - FLOOR * k); V = { s, w, h, ox: ox / d, oy: oy / d }; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
     const T = {}; let busy = !!held; for (const q of KINDS) if (slots[q]) { T[q] = (now - slots[q].t0) / 1000; if (T[q] > .8) delete slots[q]; else busy = true; }
     /* 按住放大：放大到照片本来有的细节为止 */
     let z = 1, K = k; if (zoom) { const p = soft((now - zoom.t0) / 220), v = zoom.on ? p : 1 - p; z = 1 + (zoom.z - 1) * v; if (v < 1 || zoom.move) busy = true; if (zoom.on && p >= 1) K = k * zoom.z; if (!zoom.on && p >= 1) { zoom = null; z = 1; } }
