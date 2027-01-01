@@ -106,6 +106,33 @@ const Seg = (() => {
     while (st.length) { const p = st.pop(); if (id[p] || out[p]) continue; out[p] = 1; const x = p % S; if (x) st.push(p - 1); if (x < S - 1) st.push(p + 1); if (p >= S) st.push(p - S); if (p < N - S) st.push(p + S); }
     for (let i = 0; i < N; i++) if ((id[i] || !out[i]) && !lab[i]) { lab[i] = 1; A[i] = 255; } return true;
   }
+  /* 精修时拿小工具的结果对一遍：大工具会把半件衣服弄丢，也会把旁边的杂物带进来。
+     丢了的：小工具很有把握、又连着衣服的一整块，补回来。多了的：小工具说不是衣服、颜色又对不上的一整块，去掉 */
+  function recheck(t, D, mine, taken, W, H) {
+    const N = W * H, m = t.m, cut = new Uint8Array(N), both = [[], [], []]; let base = 0; for (let i = 0; i < N; i++) if (m[i]) { base++; if (mine(i) > 150) for (let k = 0; k < 3; k++) both[k].push(D[i * 4 + k]); }
+    const mid = v => lab3(...v.map(a => a.sort((x, y) => x - y)[a.length >> 1] || 0)), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), own = both[0].length > base * .1 ? mid(both) : null;
+    /* 外面：从照片边上连过来的空地。衣服中间的东西（口袋里的手机、胸前的牌子）不算多了的 */
+    const out = new Uint8Array(N), q0 = []; for (let x = 0; x < W; x++) q0.push(x, N - W + x); for (let y = 0; y < H; y++) q0.push(y * W, y * W + W - 1); while (q0.length) { const p = q0.pop(); if (out[p] || m[p]) continue; out[p] = 1; const x = p % W; if (x) q0.push(p - 1); if (x < W - 1) q0.push(p + 1); if (p >= W) q0.push(p - W); if (p < N - W) q0.push(p + W); }
+    const rim = grow(out, W, H, 2);
+    const blobs = (test, use) => { const seen = new Uint8Array(N), st = []; for (let s = 0; s < N; s++) { if (seen[s] || !test(s)) continue; const part = [s]; seen[s] = 1; st.push(s); while (st.length) { const p = st.pop(), x = p % W; for (const q of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (q >= 0 && q < N && !seen[q] && test(q)) { seen[q] = 1; part.push(q); st.push(q); } } use(part); } };
+    const tone = p => { const v = [[], [], []]; for (const i of p) for (let k = 0; k < 3; k++) v[k].push(D[i * 4 + k]); return mid(v); }, count = (p, f) => { let n = 0; for (const i of p) if (f(i)) n++; return n; };
+    let add = 0, off = 0; const back = new Uint8Array(N), now = Uint8Array.from(m), miss = i => !now[i] && !taken(i) && mine(i) > 127;
+    /* 补两遍：中间那块先补上，隔着领口、挂绳的另一半才挨得着。一块里要有一半以上很有把握才补 */
+    for (let n = 0; n < 2; n++) { const near = grow(now, W, H, 2), by = grow(now, W, H, Math.round(Math.sqrt(base + add) * .15));
+      blobs(miss, p => { if (count(p, i => mine(i) > 200) < Math.max(base * .02, p.length * .5)) return; const edge = Math.sqrt(p.length) * .8; if (count(p, i => near[i]) > edge || (own && count(p, i => by[i]) > edge && far(tone(p), own) < 18)) { for (const i of p) back[i] = now[i] = 1; add += p.length; } }); }
+    /* 多了的只去小块（不到两成）、颜色明显不一样的；而且大半件两边都认得，小工具的话才可信 */
+    let x0 = W, x1 = 0; for (let i = 0; i < N; i++) if (m[i]) { x0 = Math.min(x0, i % W); x1 = Math.max(x1, i % W); }
+    const junk = []; if (own && both[0].length > base * .6) blobs(i => m[i] && mine(i) < 40, p => { if (p.length > base * .01 && count(p, i => rim[i]) > Math.sqrt(p.length) * .8 && far(tone(p), own) > 38) { let a = W, b = 0; for (const i of p) { a = Math.min(a, i % W); b = Math.max(b, i % W); } if (b - a > (x1 - x0) * .6) return; /* 横贯整件的是撞色腰头、下摆，是衣服自己的 */ junk.push(p); off += p.length; } });
+    if (off < base * .2) for (const p of junk) for (const i of p) { cut[i] = 1; m[i] = 0; } else off = 0;
+    for (let i = 0; i < N; i++) if (back[i]) m[i] = 1; t.area += add - off;
+    return cut;
+  }
+  /* 精修的比快速抠的少了多少（0 到 1）。只算颜色也像同一件的，快速抠误带的腿、桌子少了不算；两张几乎不挨着，就是认成了别的东西，算全少了 */
+  function lack(q, f) {
+    const k = Math.min(1, 300 / Math.max(q.width, q.height)), W = Math.round(q.width * k), H = Math.round(q.height * k), a = pixels(q, W, H).data, b = pixels(f, W, H).data, gone = [[], [], []], kept = [[], [], []]; let all = 0, n = 0;
+    for (let i = 0; i < W * H; i++) { const Q = a[i * 4 + 3] > 127, F = b[i * 4 + 3] > 127; if (Q) { all++; if (!F) n++; } if (Q && !F) for (let c = 0; c < 3; c++) gone[c].push(a[i * 4 + c]); if (F) for (let c = 0; c < 3; c++) kept[c].push(b[i * 4 + c]); }
+    if (!all || !kept[0].length) return 1; if (!n) return 0; const mid = v => lab3(...v.map(x => x.sort((p, q) => p - q)[x.length >> 1])), x = mid(gone), y = mid(kept); return n > all * .9 ? 1 : Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 25 ? n / all : 0;
+  }
   /* 从一张随手拍里找出上装、下装，要鞋的话再找鞋。opt.quick：用 4.4 MB 的快速版，在外面马上看；不带就是精修 */
   async function find(src, opt = {}) {
     tell = opt.tell || (() => {});
@@ -130,13 +157,15 @@ const Seg = (() => {
       if (kind1 && kind !== kind1) continue;
       const m = lab.map(v => v === c || (v === 3 && to === c) ? 1 : 0);
       const t = tidy(m, S, T, .12, i => { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2]; return limb[i] > 50 && r > 50 && r > g * 1.12 && g > b * 1.02 && r - b > 18 && r - b < 130; }, P); if (t.area < N * .012) continue;
+      const mine = rough && ((i) => (solo ? rough[i] + roughB[i] + dress[i] : (c === 1 ? rough[i] : roughB[i]) + (to === c ? dress[i] : 0))); let fix = null;
+      if (mine) fix = recheck(t, D, mine, i => !kind1 && lab[i] && !m[i], S, T);
       const extra = accent(D, t.m, P, S, T, t.area, i => lab[i] && !m[i], opt.quick ? 11 : 4);
       if (opt.quick && extra.some(Boolean)) { /* 快速版认得粗，袖口和袖子之间常断开一条，接上 */ const all = Float32Array.from(t.m, (v, i) => v || extra[i] ? 1 : 0), fat = box(all, S, T, 9), by = grow(extra, S, T, 12), pal = grow(t.m, S, T, 12); for (let i = 0; i < N; i++) if (!all[i] && by[i] && pal[i] && fat[i] > .42 && P[i] + B[i] > 90) extra[i] = 1; }
       if (kind === 'top') { /* 长头发、手搭在衣服上：那一块照片里没有衣服，去掉就是个窟窿，照原样留着 */
         if (rough) inner(t.m, extra, rough, i => lab[i] === 2, S, T, 1); over = cover(t.m, extra, hair, limb, lab, S, T);
       } else { over = null; if (opt.quick) gap(t.m, D, P, S, T); else inner(t.m, extra, roughB, i => lab[i] === 1, S, T, .16); }
       const near = grow(t.m, S, T, 3), soft = new Uint8Array(N);
-      for (let i = 0; i < N; i++) { const q = P[i] + (to === c ? C[i] : 0); soft[i] = extra[i] ? 255 : t.m[i] ? (m[i] ? Math.max(q, 200) : 255) : near[i] ? Math.min(q, 75) : 0; }
+      for (let i = 0; i < N; i++) { const q = P[i] + (to === c ? C[i] : 0); soft[i] = fix && fix[i] ? 0 : extra[i] ? 255 : t.m[i] ? (m[i] ? Math.max(q, 200) : 255) : near[i] ? Math.min(q, 75) : 0; }
       if (over) { share = over.share; const rim = grow(over.m, S, T, 2); for (let i = 0; i < N; i++) if (over.m[i]) soft[i] = Math.max(soft[i], 175, hair[i], limb[i]); else if (rim[i] && !t.m[i] && !extra[i]) soft[i] = Math.max(soft[i], Math.min(85, hair[i])); }
       out[kind] = { cut: opt.quick ? cutout(src, soft, [S, T], W, H, .36, .3, false, 170) : cutout(src, soft, [S, T], W, H), area: t.area / N };
     }
@@ -388,5 +417,5 @@ const Seg = (() => {
   /* 打开网页就在后台把快速版准备好，拍的时候不用等 */
   const warm = () => ask('lite').then(() => true, () => false);
   const has = names => new Promise(ok => { const id = ++n; wait.set(id, [r => ok(!!r[0]), () => ok(false)]); try { worker().postMessage({ id, has: names }); } catch (e) { ok(false); } });
-  return { find, shoes, small, head, style, canvas, pixels, warm, has };
+  return { find, lack, shoes, small, head, style, canvas, pixels, warm, has };
 })();

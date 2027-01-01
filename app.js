@@ -412,20 +412,23 @@ async function polish() {
       const its = l.filter(i => i.photo === ph[n] && byId(i.id)), t = '第 ' + (n + 1) + ' 张，共 ' + ph.length + ' 张'; if (!its.length) continue; say(t); let src = S.src[ph[n]];
       if (!src) { const im = new Image(); im.src = blobUrl(its[0].src); try { await im.decode(); } catch (e) { me.miss.push(...its); continue; } src = Seg.canvas(im.naturalWidth, im.naturalHeight); src.getContext('2d').drawImage(im, 0, 0); }
       const cl = its.filter(i => i.kind !== 'shoe'), got = await Seg.find(src, { shoe: its.some(i => i.kind === 'shoe'), want: cl.length === 1 ? cl[0].kind : '', solo: cl.length === 1 && cl[0].solo, split: cl.length > 1 || (cl[0] && cl[0].solo === false), tell: (_, p) => { if (F !== me || !$('pt')) return; if (p < 1) { $('pt').textContent = '第一次要下载精修工具，以后就不用了'; $('pp').max = 1; $('pp').value = p; } else say(t); } }); if (F !== me) return;
+      const was = cl.length ? await Seg.find(src, { quick: true, split: cl.length > 1 }) : {}; if (F !== me) return; /* 再快速抠一遍来对照，看精修的有没有少一截 */
       const cuts = {}; for (const k in got) cuts[k] = got[k].cut; if (!Object.keys(cuts).length) { me.miss.push(...its); continue; }
       const lev = its[0].flat ? { cuts, plain: {} } : await Level.auto(src, cuts, { iron: 1 }), P = place(lev.cuts, cuts), raw = Object.keys(lev.plain).length ? place(Object.assign({}, lev.cuts, lev.plain), cuts) : {}; if (F !== me) return;
       its.forEach(it => {
-        const p = P[it.kind]; if (!p) return me.miss.push(it); const tint = c => it.gain ? dye(c, it.gain) : c, cut = tint(p.cut), as = lev.plain[it.kind] && raw[it.kind] ? tint(raw[it.kind].cut) : null, a = it.T0 || it.T, r = it.T.s / a.s;
+        const p = P[it.kind]; if (!p) return me.miss.push(it); const q = it.kind !== 'shoe' && (was[it.kind] || (cl.length === 1 && Object.values(was).length === 1 && Object.values(was)[0])), part = !!q && Seg.lack(q.cut, cuts[it.kind]) > LACK, tint = c => it.gain ? dye(c, it.gain) : c, cut = tint(p.cut), as = lev.plain[it.kind] && raw[it.kind] ? tint(raw[it.kind].cut) : null, a = it.T0 || it.T, r = it.T.s / a.s;
         /* 调过大小和位置的，照样搬过来 */
-        me.done.push({ it, cut, iron: cut, as, w: p.w, h: p.h, an: p.an, colors: colorsOf(cut), T: { s: p.T.s * r, x: it.T.x + r * (p.T.x - a.x), y: it.T.y + r * (p.T.y - a.y) }, use: !it.hand });
+        me.done.push({ it, cut, iron: cut, as, w: p.w, h: p.h, an: p.an, colors: colorsOf(cut), T: { s: p.T.s * r, x: it.T.x + r * (p.T.x - a.x), y: it.T.y + r * (p.T.y - a.y) }, use: !it.hand && !part, part });
       });
     }
   } catch (e) { if (F === me) { $('pBody').innerHTML = '<p class="big">精修没成功</p><p>可能是网络断了，或者手机内存不够。原来的都还在，换个时间再试，用电脑也行。</p>'; } return; }
   if (F === me) pickFine();
 }
+/* 精修比快速抠的少了三成以上，多半是大工具没看懂这张，先选快速抠的。三成是用有标准答案的照片定的 */
+const LACK = .3;
 function pickFine() {
   const b = $('pBody'), d = F.done; $('pFoot').hidden = !d.length;
-  b.innerHTML = (d.length ? '<p class="big">选一张留下</p>' : '<p class="big">大工具没认出来</p><p>还是用原来的吧。</p>') + d.map((c, i) => '<div class="two"><h3>' + esc(c.it.name) + '</h3><button data-c="' + i + '" data-u="" aria-pressed="' + !c.use + '"><span class="pv">' + img(c.it) + '</span>快速抠的' + (c.it.hand ? '，你修过' : '') + '</button><button data-c="' + i + '" data-u="1" aria-pressed="' + c.use + '"><span class="pv" data-n="' + i + '"></span>精修的</button>' + (c.as ? '<label class="chk"><input type="checkbox" data-iron="' + i + '" checked>把皱褶熨平</label>' : '') + '</div>').join('') + (d.length && F.miss.length ? '<p class="dim">' + F.miss.map(i => esc(i.name)).join('、') + '没认出来，先留着原来的。</p>' : '');
+  b.innerHTML = (d.length ? '<p class="big">选一张留下</p>' : '<p class="big">大工具没认出来</p><p>还是用原来的吧。</p>') + d.map((c, i) => '<div class="two"><h3>' + esc(c.it.name) + '</h3>' + (c.part ? '<p class="dim why">精修的这张好像没抠全，先帮你选了快速抠的。看着更好再换。</p>' : '') + '<button data-c="' + i + '" data-u="" aria-pressed="' + !c.use + '"><span class="pv">' + img(c.it) + '</span>快速抠的' + (c.it.hand ? '，你修过' : '') + '</button><button data-c="' + i + '" data-u="1" aria-pressed="' + c.use + '"><span class="pv" data-n="' + i + '"></span>精修的</button>' + (c.as ? '<label class="chk"><input type="checkbox" data-iron="' + i + '" checked>把皱褶熨平</label>' : '') + '</div>').join('') + (d.length && F.miss.length ? '<p class="dim">' + F.miss.map(i => esc(i.name)).join('、') + '没认出来，先留着原来的。</p>' : '');
   d.forEach((c, i) => b.querySelector('[data-n="' + i + '"]').append(c.cut));
 }
 hit('pBody', b => { const c = F && F.done[b.dataset.c]; if (!c) return; c.use = !!b.dataset.u; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
