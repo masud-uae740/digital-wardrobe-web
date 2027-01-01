@@ -92,18 +92,34 @@ const Seg = (() => {
     /* 3. 布料褶皱里的暗处补满 */
     const fat = box(Float32Array.from(out), W, H, 3); for (let i = 0; i < N; i++) if (!out[i] && fat[i] > .5) out[i] = 1; return out;
   }
+  /* 衣服占满整张照片：工具只认出零碎几块。没有人、没有脚的时候，照这几块的颜色，把连着的一大片都算上 */
+  function fillup(lab, A, D, S, T, people) {
+    const N = S * T; let n = 0; for (let i = 0; i < N; i++) if (lab[i]) n++; if (n < N * .01 || n > N * .3 || people) return false;
+    const L = new Float32Array(N), a = new Float32Array(N), b = new Float32Array(N); for (let i = 0; i < N; i++) { const c = lab3(D[i * 4], D[i * 4 + 1], D[i * 4 + 2]); L[i] = c[0]; a[i] = c[1]; b[i] = c[2]; }
+    const La = box(L, S, T, 3), aa = box(a, S, T, 3), bb = box(b, S, T, 3), pick = [], mid = v => { const x = pick.map(i => v[i]).sort((p, q) => p - q); return x[x.length >> 1]; };
+    for (let i = 0; i < N; i += 3) if (lab[i]) pick.push(i); const mL = mid(La), ma = mid(aa), mb = mid(bb), dev = pick.map(i => Math.hypot(aa[i] - ma, bb[i] - mb)).sort((p, q) => p - q), tol = Math.max(9, dev[dev.length * .9 | 0] * 1.8);
+    const ok = new Uint8Array(N); for (let i = 0; i < N; i++) ok[i] = Math.hypot(aa[i] - ma, bb[i] - mb) < tol && Math.abs(La[i] - mL) < 32 ? 1 : 0;
+    const id = new Uint8Array(N), st = []; for (let i = 0; i < N; i++) if (lab[i] && ok[i] && !id[i]) { id[i] = 1; st.push(i); while (st.length) { const p = st.pop(), x = p % S; for (const q of [x ? p - 1 : -1, x < S - 1 ? p + 1 : -1, p >= S ? p - S : -1, p < N - S ? p + S : -1]) if (q >= 0 && !id[q] && ok[q]) { id[q] = 1; st.push(q); } } }
+    let g = 0; for (let i = 0; i < N; i++) g += id[i]; if (g < n * 2.5 || g > N * .97) return false;
+    /* 图案、商标是洞：四周被衣服围着的补上 */
+    const out = new Uint8Array(N); st.length = 0; for (let x = 0; x < S; x++) st.push(x, N - S + x); for (let y = 0; y < T; y++) st.push(y * S, y * S + S - 1);
+    while (st.length) { const p = st.pop(); if (id[p] || out[p]) continue; out[p] = 1; const x = p % S; if (x) st.push(p - 1); if (x < S - 1) st.push(p + 1); if (p >= S) st.push(p - S); if (p < N - S) st.push(p + S); }
+    for (let i = 0; i < N; i++) if ((id[i] || !out[i]) && !lab[i]) { lab[i] = 1; A[i] = 255; } return true;
+  }
   /* 从一张随手拍里找出上装、下装，要鞋的话再找鞋。opt.quick：用 4.4 MB 的快速版，在外面马上看；不带就是精修 */
   async function find(src, opt = {}) {
     tell = opt.tell || (() => {});
     /* 按照片原来的长宽比去认，不压成正方形：压扁以后衣摆会认糊 */
     const fit = Math.sqrt(344064 / (src.width * src.height)), to32 = v => Math.max(256, Math.round(v * fit / 32) * 32), S = to32(src.width), T = to32(src.height), d = pixels(src, S, T), D = d.data.slice(), [A, B, C, E, ...man] = await ask(opt.quick ? 'lite' : 'cloth', S, T, d.data);
-    let [hair, limb, face] = man, rough = null, roughB = null, feet = E; if (!hair) [rough, roughB, , feet, hair, limb, face] = await ask('lite', S, T, D.slice());
+    let [hair, limb, face] = man, rough = null, roughB = null, dress = null, feet = E; if (!hair) [rough, roughB, dress, feet, hair, limb, face] = await ask('lite', S, T, D.slice());
     const N = S * T, lab = new Uint8Array(N); let n = [0, 0, 0, 0], cy = [0, 0, 0, 0];
     for (let i = 0; i < N; i++) { const bg = 255 - A[i] - B[i] - C[i], m = Math.max(bg, A[i], B[i], C[i]); lab[i] = m === bg ? 0 : m === A[i] ? 1 : m === B[i] ? 2 : 3; n[lab[i]]++; cy[lab[i]] += i / S | 0; }
+    let filled = false; if (!opt.split && !opt.want) { let who = 0; for (let i = 0; i < N; i++) if (face[i] > 127 || feet[i] > 127 || limb[i] > 127) who++;
+      if (filled = fillup(lab, A, D, S, T, who > N * .006)) { n = [0, 0, 0, 0]; cy = [0, 0, 0, 0]; for (let i = 0; i < N; i++) { n[lab[i]]++; cy[lab[i]] += i / S | 0; } } }
     cy = cy.map((v, i) => v / Math.max(1, n[i]));
     /* 单独一件平铺、挂着的衣服：工具只见过穿在人身上的，常把一条裤子拆成“上衣”和“裤子”两半。先合成一件，再看是哪一类 */
     const solo = opt.split ? null : alone(lab, D, A, B, C, feet, hair, limb, face, S, T, opt); let kind1 = opt.want || '';
-    if (solo) { kind1 = kind1 || (solo.p > .5 ? 'bottom' : 'top'); const c = kind1 === 'top' ? 1 : 2, P = c === 1 ? A : B, Q = c === 1 ? B : A;
+    if (solo) { kind1 = kind1 || (filled ? 'top' : solo.p > .5 ? 'bottom' : 'top'); const c = kind1 === 'top' ? 1 : 2, P = c === 1 ? A : B, Q = c === 1 ? B : A;
       if (!opt.quick) { /* 大工具偶尔把旁边的杂物当成另一类：只有一小块、颜色又差很多的，不并进来 */ const all = N - n[0], mid = j => { const v = [[], [], []]; for (let i = 0; i < N; i++) if (lab[i] === j) for (let k = 0; k < 3; k++) v[k].push(D[i * 4 + k]); return lab3(...v.map(a => a.sort((x, y) => x - y)[a.length >> 1] || 0)); }, m = [1, 2, 3].sort((x, y) => n[y] - n[x])[0], a = mid(m);
         for (const j of [1, 2, 3]) if (j !== m && n[j] && n[j] < all * .06) { const b = mid(j); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 25) { for (let i = 0; i < N; i++) if (lab[i] === j) { lab[i] = A[i] = B[i] = C[i] = 0; n[0]++; } } } }
       for (let i = 0; i < N; i++) { P[i] = Math.min(255, P[i] + Q[i] + C[i]); Q[i] = C[i] = 0; if (lab[i]) lab[i] = c; } n = [n[0], 0, 0, 0]; n[c] = N - n[0]; cy = [0, 0, 0, 0]; }
@@ -112,7 +128,8 @@ const Seg = (() => {
     const big = Math.max(src.width, src.height), k = Math.min(1, 1300 / big), W = Math.round(src.width * k), H = Math.round(src.height * k), out = {}; let over = null, share = 0;
     for (const [kind, c, P] of [['top', 1, A], ['bottom', 2, B]]) {
       if (kind1 && kind !== kind1) continue;
-      const m = lab.map(v => v === c || (v === 3 && to === c) ? 1 : 0), t = tidy(m, S, T, .12, i => { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2]; return limb[i] > 50 && r > 50 && r > g * 1.12 && g > b * 1.02 && r - b > 18 && r - b < 130; }, P); if (t.area < N * .012) continue;
+      const m = lab.map(v => v === c || (v === 3 && to === c) ? 1 : 0);
+      const t = tidy(m, S, T, .12, i => { const r = D[i * 4], g = D[i * 4 + 1], b = D[i * 4 + 2]; return limb[i] > 50 && r > 50 && r > g * 1.12 && g > b * 1.02 && r - b > 18 && r - b < 130; }, P); if (t.area < N * .012) continue;
       const extra = accent(D, t.m, P, S, T, t.area, i => lab[i] && !m[i], opt.quick ? 11 : 4);
       if (opt.quick && extra.some(Boolean)) { /* 快速版认得粗，袖口和袖子之间常断开一条，接上 */ const all = Float32Array.from(t.m, (v, i) => v || extra[i] ? 1 : 0), fat = box(all, S, T, 9), by = grow(extra, S, T, 12), pal = grow(t.m, S, T, 12); for (let i = 0; i < N; i++) if (!all[i] && by[i] && pal[i] && fat[i] > .42 && P[i] + B[i] > 90) extra[i] = 1; }
       if (kind === 'top') { /* 长头发、手搭在衣服上：那一块照片里没有衣服，去掉就是个窟窿，照原样留着 */
@@ -129,8 +146,8 @@ const Seg = (() => {
     } else if (opt.shoe) {
       const q = 768 / big, PW = Math.max(32, Math.round(src.width * q / 32) * 32), PH = Math.max(32, Math.round(src.height * q / 32) * 32), [P] = await ask('person', PW, PH, pixels(src, PW, PH).data);
       let hem = 0; for (let i = 0; i < N; i++) if (lab[i] === 2 || lab[i] === 3) hem = Math.max(hem, i / S | 0);
-      const lo = new Uint8Array(PW * PH); let m = new Uint8Array(PW * PH), any = 0;
-      for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const sy = y / PH * T | 0, sx = x / PW * S | 0; if (sy < hem - T * .07 || lab[sy * S + sx] || P[y * PW + x] < 110) continue; m[y * PW + x] = 1; any++; }
+      const lo = new Uint8Array(PW * PH); let m = new Uint8Array(PW * PH), any = 0, fn = 0; for (let i = 0; i < N; i++) if (feet[i] > 90) fn++; const fcap = fn > N * .0008 ? grow(Uint8Array.from(feet, v => v > 90 ? 1 : 0), S, T, Math.round(Math.max(S, T) * .03)) : null; /* 只留认出是脚的附近，小腿不要 */
+      for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const sy = y / PH * T | 0, sx = x / PW * S | 0; if (sy < hem - T * .07 || lab[sy * S + sx] || P[y * PW + x] < 110 || (fcap && !fcap[sy * S + sx])) continue; m[y * PW + x] = 1; any++; }
       if (hem && any > PW * PH * .002) { const t = tidy(m, PW, PH, .2), near = grow(t.m, PW, PH, 2); for (let i = 0; i < lo.length; i++) lo[i] = t.m[i] ? Math.max(150, P[i]) : near[i] ? Math.min(110, P[i]) : 0; out.shoe = { cut: cutout(src, lo, [PW, PH], W, H), area: t.area / (PW * PH) }; }
     }
     /* 不参与遍历的附加信息：被头发和手挡住多少；画面里有没有脸和头发 */
@@ -361,6 +378,8 @@ const Seg = (() => {
       }
       if (kind !== 'glass') { /* 帽子、表面不会有窟窿 */ const hole = parts(Uint8Array.from(al, v => v > .5 ? 0 : 1), W, H); for (let i = 0; i < N; i++) { const b = hole.l[hole.id[i]]; if (b && b.x0 > 0 && b.y0 > 0 && b.x1 < W - 1 && b.y1 < H - 1 && b.n < big * .3) al[i] = 1; } }
     }
+    /* 只留主体附近：玻璃台面上的倒影、支架、桌边缘，离主体都有一段距离 */
+    { const on = Uint8Array.from(sal, v => v > .2 ? 1 : 0), R = Math.max(3, Math.round(Math.max(W, H) * .006)), near = box(grow(on, W, H, R), W, H, 2); const e = Math.round(Math.max(W, H) * .03); for (let i = 0; i < N; i++) { const x = i % W, y = i / W | 0; /* 主体被照片边切掉的地方，认主体的工具不准，不限 */ if (x > e && y > e && x < W - e && y < H - e) al[i] *= near[i]; } }
     /* 把混进来的底色去掉：已经知道底子是什么颜色，直接算回去 */
     for (let i = 0; i < N; i++) { const v = al[i]; if (kind === 'glass' && v > .02 && v < .075) D[i * 4] = D[i * 4 + 1] = D[i * 4 + 2] = 250; /* 镜片只留一点反光 */ else if (U && nice > .15 && v > .02 && v < .97) for (let t = 0; t < 3; t++) D[i * 4 + t] = Math.max(0, Math.min(255, (D[i * 4 + t] - (1 - v) * U.B[t][i]) / v)); D[i * 4 + 3] = v * 255; }
     if (!(U && nice > .15)) defringe(im, W, H); const o = canvas(W, H); o.getContext('2d').putImageData(im, 0, 0); return { cut: o, nice };
